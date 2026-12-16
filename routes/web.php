@@ -3,10 +3,13 @@
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FirstRunController;
+use App\Http\Controllers\InternalMovementController;
 use App\Http\Controllers\InventoryItemController;
+use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\StockTransactionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', FirstRunController::class)->name('home');
@@ -19,6 +22,15 @@ Route::post('/language', [LanguageController::class, 'update'])->name('language.
 Route::middleware(['auth', 'administrator'])->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('/mutasi-internal', [InternalMovementController::class, 'index'])->name('internal-movements.index');
+    Route::post('/mutasi-internal', [InternalMovementController::class, 'store'])->name('internal-movements.store');
+    Route::get('/barang-masuk', [StockTransactionController::class, 'createIncoming'])->name('stock.in.create');
+    Route::post('/barang-masuk', [StockTransactionController::class, 'storeIncoming'])->name('stock.in.store');
+    Route::get('/barang-keluar', [StockTransactionController::class, 'createOutgoing'])->name('stock.out.create');
+    Route::post('/barang-keluar', [StockTransactionController::class, 'storeOutgoing'])->name('stock.out.store');
+    Route::get('/laporan', [InventoryReportController::class, 'index'])->name('reports.index');
+    Route::get('/laporan/pdf', [InventoryReportController::class, 'pdf'])->name('reports.pdf');
+    Route::get('/laporan/excel', [InventoryReportController::class, 'excel'])->name('reports.excel');
 
     Route::resource('kategori', CategoryController::class, [
         'parameters' => ['kategori' => 'category'],
@@ -36,11 +48,9 @@ Route::middleware(['auth', 'administrator'])->group(function (): void {
         'parameters' => ['inventaris' => 'item'],
         'names' => [
             'index' => 'inventory.index',
-            'create' => 'inventory.create',
-            'store' => 'inventory.store',
             'edit' => 'inventory.edit',
             'update' => 'inventory.update',
             'destroy' => 'inventory.destroy',
         ],
-    ])->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+    ])->only(['index', 'edit', 'update', 'destroy']);
 });

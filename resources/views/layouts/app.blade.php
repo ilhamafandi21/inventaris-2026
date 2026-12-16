@@ -28,6 +28,18 @@
                 <a href="{{ route('inventory.index') }}" @class(['nav-link', 'active' => request()->routeIs('inventory.*')])>
                     <span class="nav-icon">▤</span> {{ __('Inventory') }}
                 </a>
+                <a href="{{ route('internal-movements.index') }}" @class(['nav-link', 'active' => request()->routeIs('internal-movements.*')])>
+                    <span class="nav-icon">⇄</span> {{ __('Internal movement') }}
+                </a>
+                <a href="{{ route('reports.index') }}" @class(['nav-link', 'active' => request()->routeIs('reports.*')])>
+                    <span class="nav-icon">▥</span> {{ __('Reports') }}
+                </a>
+                <a href="{{ route('stock.in.create') }}" @class(['nav-link', 'active' => request()->routeIs('stock.in.*')])>
+                    <span class="nav-icon">↘</span> {{ __('Stock in') }}
+                </a>
+                <a href="{{ route('stock.out.create') }}" @class(['nav-link', 'active' => request()->routeIs('stock.out.*')])>
+                    <span class="nav-icon">↗</span> {{ __('Stock out') }}
+                </a>
                 <a href="{{ route('categories.index') }}" @class(['nav-link', 'active' => request()->routeIs('categories.*')])>
                     <span class="nav-icon">◈</span> {{ __('Categories') }}
                 </a>
@@ -44,7 +56,7 @@
         <main class="main-content">
             <header class="topbar">
                 <div>
-                    <p class="eyebrow">{{ __('WORKSPACE') }} / {{ request()->routeIs('dashboard') ? __('OVERVIEW') : (request()->routeIs('categories.*') ? __('CATEGORIES') : __('INVENTORY')) }}</p>
+                    <p class="eyebrow">{{ __('WORKSPACE') }} / {{ request()->routeIs('dashboard') ? __('OVERVIEW') : (request()->routeIs('categories.*') ? __('CATEGORIES') : (request()->routeIs('reports.*') ? __('REPORTS') : (request()->routeIs('internal-movements.*') ? __('INTERNAL MOVEMENTS') : __('INVENTORY')))) }}</p>
                     <span class="topbar-label">{{ __('Office asset management') }}</span>
                 </div>
                 <div class="topbar-actions">

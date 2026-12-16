@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\InventoryItem;
+use App\Models\StockTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -52,13 +53,23 @@ class PreferencesTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
         Category::create(['name' => 'Furniture']);
-        InventoryItem::create([
+        $item = InventoryItem::create([
             'code' => 'INV-EN-1',
             'name' => 'Desk',
             'category' => 'Furniture',
             'location' => 'Office',
             'quantity' => 1,
             'condition' => 'perlu_perbaikan',
+        ]);
+        StockTransaction::create([
+            'inventory_item_id' => $item->id,
+            'user_id' => $admin->id,
+            'direction' => 'in',
+            'quantity' => 1,
+            'item_code' => $item->code,
+            'item_name' => $item->name,
+            'item_category' => $item->category,
+            'item_location' => $item->location,
         ]);
 
         $this->post(route('language.update'), [
@@ -77,6 +88,8 @@ class PreferencesTest extends TestCase
             ->assertOk()
             ->assertSee('All categories')
             ->assertSee('Item name')
-            ->assertSee('Needs repair');
+            ->assertSee('All conditions')
+            ->assertSee('Stock in')
+            ->assertSee('Clear filters');
     }
 }

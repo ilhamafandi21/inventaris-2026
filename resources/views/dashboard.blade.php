@@ -9,7 +9,10 @@
             <h1>{{ __('Inventory overview') }}</h1>
             <p class="page-subtitle">{{ __('Monitor your office assets and stock condition.') }}</p>
         </div>
-        <a class="button button-primary" href="{{ route('inventory.create') }}"><span>＋</span> {{ __('Add item') }}</a>
+        <div class="page-actions">
+            <a class="button button-primary" href="{{ route('stock.in.create') }}">{{ __('Stock in') }}</a>
+            <a class="button button-secondary" href="{{ route('stock.out.create') }}">{{ __('Stock out') }}</a>
+        </div>
     </section>
 
     <section class="stats-grid" aria-label="{{ __('Inventory statistics') }}">
@@ -51,8 +54,8 @@
             <div class="empty-state">
                 <div class="empty-icon">▤</div>
                 <h3>{{ __('No inventory items yet') }}</h3>
-                <p>{{ __('Add your first asset to get started.') }}</p>
-                <a class="button button-primary" href="{{ route('inventory.create') }}">{{ __('Add item') }}</a>
+                <p>{{ __('Record incoming stock to get started.') }}</p>
+                <a class="button button-primary" href="{{ route('stock.in.create') }}">{{ __('Stock in') }}</a>
             </div>
         @else
             <div class="table-wrap">

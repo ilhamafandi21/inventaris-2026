@@ -5,6 +5,7 @@ return [
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',
     'date' => ':attribute harus berupa tanggal yang valid.',
     'email' => ':attribute harus berupa alamat email yang valid.',
+    'exists' => ':attribute yang dipilih tidak valid.',
     'in' => 'Pilihan :attribute tidak valid.',
     'integer' => ':attribute harus berupa bilangan bulat.',
     'max' => [
@@ -16,6 +17,7 @@ return [
         'string' => ':attribute minimal :min karakter.',
     ],
     'required' => ':attribute wajib diisi.',
+    'required_if' => ':attribute wajib diisi jika :other bernilai :value.',
     'string' => ':attribute harus berupa teks.',
     'unique' => ':attribute sudah digunakan.',
     'attributes' => [
@@ -23,7 +25,12 @@ return [
         'code' => 'kode barang',
         'condition' => 'kondisi',
         'email' => 'email',
+        'inventory_item_id' => 'barang',
+        'item_notes' => 'catatan barang',
+        'item_mode' => 'jenis barang',
         'location' => 'lokasi',
+        'to_location' => 'lokasi tujuan',
+        'new_location' => 'lokasi baru',
         'name' => 'nama',
         'notes' => 'catatan',
         'password' => 'kata sandi',

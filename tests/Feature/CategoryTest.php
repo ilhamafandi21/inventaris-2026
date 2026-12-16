@@ -19,7 +19,7 @@ class CategoryTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
     }
 
-    public function test_inventory_form_uses_categories_and_prefills_an_editable_sequential_code(): void
+    public function test_stock_in_form_uses_categories_and_prefills_an_editable_sequential_code(): void
     {
         $category = Category::create(['name' => 'Elektronik']);
         InventoryItem::create([
@@ -31,25 +31,36 @@ class CategoryTest extends TestCase
             'condition' => 'baik',
         ]);
 
-        $this->get(route('inventory.create'))
+        $this->get(route('stock.in.create'))
             ->assertOk()
             ->assertSee('value="INV-002"', false)
             ->assertSee('value="Elektronik"', false)
             ->assertSee('Elektronik</option>', false)
             ->assertSee('<select id="category" name="category" required>', false);
 
-        $this->post(route('inventory.store'), [
+        $this->post(route('stock.in.store'), [
+            'item_mode' => 'new',
             'code' => 'MONITOR-01',
             'name' => 'Monitor cadangan',
             'category' => 'Elektronik',
             'location' => 'Ruang kerja',
-            'quantity' => 1,
             'condition' => 'baik',
-        ])->assertRedirect(route('inventory.index'));
+            'quantity' => 1,
+            'item_notes' => 'Monitor pengganti',
+            'notes' => 'Penerimaan perdana',
+        ])->assertRedirect(route('stock.in.create'));
 
         $this->assertDatabaseHas('inventory_items', [
             'code' => 'MONITOR-01',
             'category' => 'Elektronik',
+            'quantity' => 1,
+            'notes' => 'Monitor pengganti',
+        ]);
+        $this->assertDatabaseHas('stock_transactions', [
+            'direction' => 'in',
+            'item_code' => 'MONITOR-01',
+            'quantity' => 1,
+            'notes' => 'Penerimaan perdana',
         ]);
     }
 

@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\InventoryItem;
+use App\Models\StockTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class InventoryTest extends TestCase
@@ -40,7 +42,7 @@ class InventoryTest extends TestCase
 
     public function test_inventory_list_and_form_pages_render_with_search_results(): void
     {
-        InventoryItem::create([
+        $keyboard = InventoryItem::create([
             'code' => 'INV-003',
             'name' => 'Keyboard mekanis',
             'category' => 'Elektronik',
@@ -48,7 +50,7 @@ class InventoryTest extends TestCase
             'quantity' => 3,
             'condition' => 'baik',
         ]);
-        InventoryItem::create([
+        $desk = InventoryItem::create([
             'code' => 'INV-004',
             'name' => 'Meja rapat',
             'category' => 'Furnitur',
@@ -56,30 +58,49 @@ class InventoryTest extends TestCase
             'quantity' => 1,
             'condition' => 'baik',
         ]);
+        $this->recordStockIn($keyboard);
+        $this->recordStockOut($desk);
 
         $this->get(route('inventory.index', ['search' => 'keyboard']))
             ->assertOk()
             ->assertSee('Keyboard mekanis')
             ->assertDontSee('Meja rapat');
 
-        $this->get(route('inventory.create'))->assertOk()->assertSee('Tambah barang');
+        $this->get(route('inventory.index'))
+            ->assertOk()
+            ->assertSee('Barang masuk')
+            ->assertSee('Barang keluar')
+            ->assertDontSee('Tambah barang');
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Barang masuk')
+            ->assertSee('Barang keluar')
+            ->assertDontSee('Tambah barang');
+        $this->get(route('stock.in.create'))
+            ->assertOk()
+            ->assertSee('Barang masuk')
+            ->assertDontSee('Tambah barang');
+        $this->assertFalse(Route::has('inventory.create'));
+        $this->assertFalse(Route::has('inventory.store'));
         $this->get(route('inventory.edit', 1))->assertOk()->assertSee('Keyboard mekanis');
     }
 
-    public function test_inventory_item_can_be_created_with_normalized_unique_code(): void
+    public function test_new_item_can_be_registered_through_stock_in_with_normalized_unique_code(): void
     {
-        $this->post('/inventaris', [
+        $this->post(route('stock.in.store'), [
+            'item_mode' => 'new',
             'code' => ' inv-101 ',
             'name' => 'Kursi kerja',
             'category' => 'Furnitur',
             'location' => 'Ruang rapat',
-            'quantity' => 4,
             'condition' => 'baik',
-        ])->assertRedirect(route('inventory.index'));
+            'quantity' => 4,
+        ])->assertRedirect(route('stock.in.create'));
 
         $this->assertDatabaseHas('inventory_items', [
             'code' => 'INV-101',
             'name' => 'Kursi kerja',
+            'quantity' => 4,
         ]);
     }
 
@@ -94,16 +115,17 @@ class InventoryTest extends TestCase
             'condition' => 'baik',
         ]);
 
-        $this->from('/inventaris/create')
-            ->post('/inventaris', [
+        $this->from(route('stock.in.create'))
+            ->post(route('stock.in.store'), [
+                'item_mode' => 'new',
                 'code' => 'inv-001',
                 'name' => 'Laptop cadangan',
                 'category' => 'Elektronik',
                 'location' => 'Ruang kerja',
-                'quantity' => 1,
                 'condition' => 'baik',
+                'quantity' => 1,
             ])
-            ->assertRedirect('/inventaris/create')
+            ->assertRedirect(route('stock.in.create'))
             ->assertSessionHasErrors('code');
 
         $this->assertDatabaseCount('inventory_items', 1);
@@ -133,7 +155,7 @@ class InventoryTest extends TestCase
         $this->assertDatabaseHas('inventory_items', [
             'id' => $item->id,
             'name' => 'Monitor baru',
-            'quantity' => 3,
+            'quantity' => 2,
             'condition' => 'perlu_perbaikan',
         ]);
 
@@ -141,5 +163,33 @@ class InventoryTest extends TestCase
             ->assertRedirect(route('inventory.index'));
 
         $this->assertDatabaseMissing('inventory_items', ['id' => $item->id]);
+    }
+
+    private function recordStockIn(InventoryItem $item): void
+    {
+        StockTransaction::create([
+            'inventory_item_id' => $item->id,
+            'user_id' => auth()->id(),
+            'direction' => 'in',
+            'quantity' => 3,
+            'item_code' => $item->code,
+            'item_name' => $item->name,
+            'item_category' => $item->category,
+            'item_location' => $item->location,
+        ]);
+    }
+
+    private function recordStockOut(InventoryItem $item): void
+    {
+        StockTransaction::create([
+            'inventory_item_id' => $item->id,
+            'user_id' => auth()->id(),
+            'direction' => 'out',
+            'quantity' => 1,
+            'item_code' => $item->code,
+            'item_name' => $item->name,
+            'item_category' => $item->category,
+            'item_location' => $item->location,
+        ]);
     }
 }

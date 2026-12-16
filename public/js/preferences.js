@@ -25,3 +25,20 @@ themeButtons.forEach((button) => {
         updateButton();
     });
 });
+
+document.querySelectorAll('[data-stock-item-form]').forEach((form) => {
+    const selector = form.querySelector('[data-stock-item-mode]');
+    const panels = form.querySelectorAll('[data-stock-mode-panel]');
+
+    const updatePanels = () => {
+        panels.forEach((panel) => {
+            const isActive = panel.dataset.stockModePanel === selector.value;
+
+            panel.hidden = !isActive;
+            panel.disabled = !isActive;
+        });
+    };
+
+    selector.addEventListener('change', updatePanels);
+    updatePanels();
+});
