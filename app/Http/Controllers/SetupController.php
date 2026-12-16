@@ -57,6 +57,6 @@ class SetupController extends Controller
         Auth::login($admin);
         $request->session()->regenerate();
 
-        return to_route('dashboard')->with('success', 'Akun administrator berhasil dibuat.');
+        return to_route('dashboard')->with('success', __('Administrator account created successfully.'));
     }
 }

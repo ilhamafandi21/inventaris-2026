@@ -35,7 +35,7 @@ class LoginController extends Controller
             'is_admin' => true,
         ], $request->boolean('remember'))) {
             return back()
-                ->withErrors(['email' => 'Email atau password tidak sesuai.'])
+                ->withErrors(['email' => __('Email or password is incorrect.')])
                 ->onlyInput('email');
         }
 

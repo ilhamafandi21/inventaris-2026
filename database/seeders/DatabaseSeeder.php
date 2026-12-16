@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\InventoryItem;
 use Illuminate\Database\Seeder;
 
@@ -18,6 +19,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($items as $item) {
+            Category::firstOrCreate(['name' => $item['category']]);
             InventoryItem::firstOrCreate(['code' => $item['code']], $item);
         }
     }

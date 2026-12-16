@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\InventoryItem;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ class InventoryItemController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', Rule::exists('categories', 'name')],
             'condition' => ['nullable', Rule::in(array_keys(InventoryItem::CONDITIONS))],
         ]);
 
@@ -48,6 +49,7 @@ class InventoryItemController extends Controller
             'item' => null,
             'categories' => $this->categories(),
             'conditions' => InventoryItem::CONDITIONS,
+            'suggestedCode' => $this->suggestedCode(),
         ]);
     }
 
@@ -55,7 +57,7 @@ class InventoryItemController extends Controller
     {
         InventoryItem::create($this->validatedData($request));
 
-        return to_route('inventory.index')->with('success', 'Barang inventaris berhasil ditambahkan.');
+        return to_route('inventory.index')->with('success', __('Inventory item added successfully.'));
     }
 
     public function edit(InventoryItem $item): View
@@ -64,6 +66,7 @@ class InventoryItemController extends Controller
             'item' => $item,
             'categories' => $this->categories(),
             'conditions' => InventoryItem::CONDITIONS,
+            'suggestedCode' => null,
         ]);
     }
 
@@ -71,14 +74,14 @@ class InventoryItemController extends Controller
     {
         $item->update($this->validatedData($request, $item));
 
-        return to_route('inventory.index')->with('success', 'Data inventaris berhasil diperbarui.');
+        return to_route('inventory.index')->with('success', __('Inventory item updated successfully.'));
     }
 
     public function destroy(InventoryItem $item): RedirectResponse
     {
         $item->delete();
 
-        return to_route('inventory.index')->with('success', 'Barang inventaris berhasil dihapus.');
+        return to_route('inventory.index')->with('success', __('Inventory item deleted successfully.'));
     }
 
     private function validatedData(Request $request, ?InventoryItem $item = null): array
@@ -90,7 +93,7 @@ class InventoryItemController extends Controller
         return $request->validate([
             'code' => ['required', 'string', 'max:30', Rule::unique('inventory_items', 'code')->ignore($item)],
             'name' => ['required', 'string', 'max:150'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['required', Rule::exists('categories', 'name')],
             'location' => ['required', 'string', 'max:150'],
             'quantity' => ['required', 'integer', 'min:0', 'max:999999'],
             'condition' => ['required', Rule::in(array_keys(InventoryItem::CONDITIONS))],
@@ -101,11 +104,20 @@ class InventoryItemController extends Controller
 
     private function categories(): array
     {
-        return InventoryItem::query()
-            ->select('category')
-            ->distinct()
-            ->orderBy('category')
-            ->pluck('category')
+        return Category::query()
+            ->orderBy('name')
+            ->pluck('name')
             ->all();
+    }
+
+    private function suggestedCode(): string
+    {
+        $number = (int) InventoryItem::max('id') + 1;
+
+        do {
+            $code = 'INV-'.str_pad((string) $number++, 3, '0', STR_PAD_LEFT);
+        } while (InventoryItem::where('code', $code)->exists());
+
+        return $code;
     }
 }

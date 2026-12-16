@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Tambah barang')
+@section('title', __('Add item'))
 
 @section('content')
     <section class="page-heading">
         <div>
-            <p class="eyebrow"><a href="{{ route('inventory.index') }}">DATA INVENTARIS</a> / TAMBAH</p>
-            <h1>Tambah barang</h1>
-            <p class="page-subtitle">Lengkapi informasi barang yang akan dicatat.</p>
+            <p class="eyebrow"><a href="{{ route('inventory.index') }}">{{ __('INVENTORY') }}</a> / {{ __('ADD ITEM') }}</p>
+            <h1>{{ __('Add item') }}</h1>
+            <p class="page-subtitle">{{ __('Enter the details for the item you want to record.') }}</p>
         </div>
     </section>
     @include('inventory._form')

@@ -1,64 +1,64 @@
 @extends('layouts.app')
 
-@section('title', 'Ringkasan')
+@section('title', __('Overview'))
 
 @section('content')
     <section class="page-heading">
         <div>
-            <p class="eyebrow">DASHBOARD</p>
-            <h1>Ringkasan inventaris</h1>
-            <p class="page-subtitle">Pantau aset kantor dan kondisi persediaan Anda.</p>
+            <p class="eyebrow">{{ __('DASHBOARD') }}</p>
+            <h1>{{ __('Inventory overview') }}</h1>
+            <p class="page-subtitle">{{ __('Monitor your office assets and stock condition.') }}</p>
         </div>
-        <a class="button button-primary" href="{{ route('inventory.create') }}"><span>＋</span> Tambah barang</a>
+        <a class="button button-primary" href="{{ route('inventory.create') }}"><span>＋</span> {{ __('Add item') }}</a>
     </section>
 
-    <section class="stats-grid" aria-label="Statistik inventaris">
+    <section class="stats-grid" aria-label="{{ __('Inventory statistics') }}">
         <article class="stat-card">
             <div class="stat-icon icon-violet">▤</div>
-            <p class="stat-label">Jenis barang</p>
-            <div class="stat-value">{{ number_format($itemCount, 0, ',', '.') }}</div>
-            <p class="stat-hint">item terdaftar</p>
+            <p class="stat-label">{{ __('Item types') }}</p>
+            <div class="stat-value">{{ number_format($itemCount, 0, app()->getLocale() === 'id' ? ',' : '.', app()->getLocale() === 'id' ? '.' : ',') }}</div>
+            <p class="stat-hint">{{ __('Registered items') }}</p>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-blue">▦</div>
-            <p class="stat-label">Total unit</p>
-            <div class="stat-value">{{ number_format($unitCount, 0, ',', '.') }}</div>
-            <p class="stat-hint">unit barang tersedia</p>
+            <p class="stat-label">{{ __('Total units') }}</p>
+            <div class="stat-value">{{ number_format($unitCount, 0, app()->getLocale() === 'id' ? ',' : '.', app()->getLocale() === 'id' ? '.' : ',') }}</div>
+            <p class="stat-hint">{{ __('Units available') }}</p>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">⌁</div>
-            <p class="stat-label">Stok menipis</p>
-            <div class="stat-value">{{ number_format($lowStockCount, 0, ',', '.') }}</div>
-            <p class="stat-hint">jenis barang ≤ 3 unit</p>
+            <p class="stat-label">{{ __('Low stock') }}</p>
+            <div class="stat-value">{{ number_format($lowStockCount, 0, app()->getLocale() === 'id' ? ',' : '.', app()->getLocale() === 'id' ? '.' : ',') }}</div>
+            <p class="stat-hint">{{ __('Item types with 3 units or fewer') }}</p>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">◈</div>
-            <p class="stat-label">Kategori</p>
-            <div class="stat-value">{{ number_format($categoryCount, 0, ',', '.') }}</div>
-            <p class="stat-hint">kategori barang</p>
+            <p class="stat-label">{{ __('Categories') }}</p>
+            <div class="stat-value">{{ number_format($categoryCount, 0, app()->getLocale() === 'id' ? ',' : '.', app()->getLocale() === 'id' ? '.' : ',') }}</div>
+            <p class="stat-hint">{{ __('Item categories') }}</p>
         </article>
     </section>
 
     <section class="panel">
         <div class="panel-heading">
             <div>
-                <h2>Barang terbaru</h2>
-                <p>Daftar barang yang terakhir diperbarui.</p>
+                <h2>{{ __('Recent items') }}</h2>
+                <p>{{ __('Recently updated inventory items.') }}</p>
             </div>
-            <a class="text-link" href="{{ route('inventory.index') }}">Lihat semua <span>→</span></a>
+            <a class="text-link" href="{{ route('inventory.index') }}">{{ __('View all') }} <span>→</span></a>
         </div>
         @if ($latestItems->isEmpty())
             <div class="empty-state">
                 <div class="empty-icon">▤</div>
-                <h3>Belum ada barang inventaris</h3>
-                <p>Mulai dengan menambahkan aset pertama ke dalam daftar.</p>
-                <a class="button button-primary" href="{{ route('inventory.create') }}">Tambah barang</a>
+                <h3>{{ __('No inventory items yet') }}</h3>
+                <p>{{ __('Add your first asset to get started.') }}</p>
+                <a class="button button-primary" href="{{ route('inventory.create') }}">{{ __('Add item') }}</a>
             </div>
         @else
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>Nama barang</th><th>Kode</th><th>Kategori</th><th>Lokasi</th><th>Jumlah</th><th>Kondisi</th></tr>
+                        <tr><th>{{ __('Item name') }}</th><th>{{ __('Code') }}</th><th>{{ __('Category') }}</th><th>{{ __('Location') }}</th><th>{{ __('Quantity') }}</th><th>{{ __('Condition') }}</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($latestItems as $item)
@@ -67,8 +67,8 @@
                                 <td><span class="code-chip">{{ $item->code }}</span></td>
                                 <td>{{ $item->category }}</td>
                                 <td>{{ $item->location }}</td>
-                                <td>{{ number_format($item->quantity, 0, ',', '.') }} unit</td>
-                                <td><span @class(['status-badge', 'status-good' => $item->condition === 'baik', 'status-warning' => $item->condition === 'perlu_perbaikan', 'status-bad' => $item->condition === 'rusak'])>{{ \App\Models\InventoryItem::CONDITIONS[$item->condition] }}</span></td>
+                                <td>{{ number_format($item->quantity, 0, app()->getLocale() === 'id' ? ',' : '.', app()->getLocale() === 'id' ? '.' : ',') }} {{ $item->quantity === 1 ? __('unit') : __('units') }}</td>
+                                <td><span @class(['status-badge', 'status-good' => $item->condition === 'baik', 'status-warning' => $item->condition === 'perlu_perbaikan', 'status-bad' => $item->condition === 'rusak'])>{{ __(\App\Models\InventoryItem::CONDITIONS[$item->condition]) }}</span></td>
                             </tr>
                         @endforeach
                     </tbody>

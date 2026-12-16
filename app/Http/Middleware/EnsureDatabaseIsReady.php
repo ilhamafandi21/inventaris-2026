@@ -16,7 +16,8 @@ class EnsureDatabaseIsReady
         $needsMigration = ! Schema::hasTable('migrations')
             || ! Schema::hasTable('users')
             || ! Schema::hasColumn('users', 'is_admin')
-            || ! Schema::hasTable('inventory_items');
+            || ! Schema::hasTable('inventory_items')
+            || ! Schema::hasTable('categories');
 
         if ($needsMigration) {
             $exitCode = Artisan::call('migrate', ['--force' => true]);

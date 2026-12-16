@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\InventoryItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,6 +16,8 @@ class InventoryTest extends TestCase
     {
         parent::setUp();
 
+        Category::firstOrCreate(['name' => 'Elektronik']);
+        Category::firstOrCreate(['name' => 'Furnitur']);
         $this->actingAs(User::factory()->create(['is_admin' => true]));
     }
 
