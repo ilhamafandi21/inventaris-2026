@@ -24,6 +24,7 @@ class InventoryReportController extends Controller
     {
         return view('reports.index', [
             'items' => $this->filteredItems($request->validated())
+                ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date'])
                 ->orderBy('code')
                 ->paginate(20)
                 ->withQueryString(),
@@ -48,7 +49,10 @@ class InventoryReportController extends Controller
         $options->setFontCache($pdfTempDirectory);
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml(view('reports.pdf', [
-            'items' => $this->filteredItems($filters)->orderBy('code')->get(),
+            'items' => $this->filteredItems($filters)
+                ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date', 'notes'])
+                ->orderBy('code')
+                ->cursor(),
             'conditions' => InventoryItem::CONDITIONS,
             'filterSummary' => $this->filterSummary($filters),
             'generatedAt' => now(),
@@ -65,7 +69,10 @@ class InventoryReportController extends Controller
     public function excel(InventoryFilterRequest $request): StreamedResponse
     {
         $filters = $request->validated();
-        $items = $this->filteredItems($filters)->orderBy('code')->get();
+        $items = $this->filteredItems($filters)
+            ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date', 'notes'])
+            ->orderBy('code')
+            ->cursor();
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Laporan Inventaris');
@@ -85,8 +92,9 @@ class InventoryReportController extends Controller
         $sheet->getStyle('A4:H4')->getFont()->setBold(true);
         $sheet->getStyle('A4:H4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFE8F6ED');
 
-        foreach ($items as $index => $item) {
-            $row = $index + 5;
+        $row = 5;
+
+        foreach ($items as $item) {
             foreach ([
                 'A' => $item->code,
                 'B' => $item->name,
@@ -99,6 +107,7 @@ class InventoryReportController extends Controller
                 $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
             }
             $sheet->setCellValue('E'.$row, $item->quantity);
+            $row++;
         }
 
         foreach (range('A', 'H') as $column) {

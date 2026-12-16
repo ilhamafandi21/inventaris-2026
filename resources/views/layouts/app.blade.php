@@ -91,6 +91,6 @@
             <footer class="page-footer">© {{ now()->year }} {{ __('Office Inventory') }} <span>·</span> {{ __('Built for better asset management.') }}</footer>
         </main>
     </div>
-    <script src="{{ asset('js/preferences.js') }}"></script>
+    <script src="{{ asset('js/preferences.js') }}" defer></script>
 </body>
 </html>

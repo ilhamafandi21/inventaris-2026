@@ -11,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -45,7 +46,7 @@ class StockTransactionController extends Controller
         ]);
 
         $transactions = StockTransaction::query()
-            ->with('user')
+            ->with('user:id,name')
             ->when($filters['search'] ?? null, function ($query, string $search): void {
                 $pattern = '%'.mb_strtolower($search).'%';
                 $query->where(function ($query) use ($pattern): void {
@@ -81,7 +82,9 @@ class StockTransactionController extends Controller
 
     public function createIncoming(): View
     {
-        $items = InventoryItem::query()->orderBy('name')->get();
+        $items = InventoryItem::query()
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'quantity']);
 
         return view('stock-transactions.incoming', [
             'items' => $items,
@@ -122,7 +125,6 @@ class StockTransactionController extends Controller
             }
 
             $item->increment('quantity', $data['quantity']);
-            $item->refresh();
 
             return $this->recordMovement($request, $item, 'in', $data['quantity'], $data['notes'] ?? null);
         });
@@ -134,8 +136,12 @@ class StockTransactionController extends Controller
     public function createOutgoing(): View
     {
         return view('stock-transactions.outgoing', [
-            'items' => InventoryItem::query()->where('quantity', '>', 0)->orderBy('name')->get(),
+            'items' => InventoryItem::query()
+                ->where('quantity', '>', 0)
+                ->orderBy('name')
+                ->get(['id', 'code', 'name', 'quantity']),
             'history' => $this->movements('out'),
+            'suggestedInvoiceNumber' => $this->suggestedInvoiceNumber(),
         ]);
     }
 
@@ -144,6 +150,9 @@ class StockTransactionController extends Controller
         $data = $request->validate([
             'inventory_item_id' => ['required', 'integer', Rule::exists('inventory_items', 'id')],
             'quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_STOCK],
+            'invoice_number' => ['required', 'string', 'max:50', Rule::unique('stock_transactions', 'invoice_number')],
+            'destination' => ['required', 'string', 'max:150'],
+            'transaction_date' => ['required', 'date_format:Y-m-d\TH:i'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -159,9 +168,19 @@ class StockTransactionController extends Controller
             }
 
             $item->decrement('quantity', $data['quantity']);
-            $item->refresh();
 
-            return $this->recordMovement($request, $item, 'out', $data['quantity'], $data['notes'] ?? null);
+            return $this->recordMovement(
+                $request,
+                $item,
+                'out',
+                $data['quantity'],
+                $data['notes'] ?? null,
+                [
+                    'invoice_number' => $data['invoice_number'],
+                    'destination' => $data['destination'],
+                    'transaction_date' => $data['transaction_date'],
+                ],
+            );
         });
 
         return to_route('stock.out.create')
@@ -204,12 +223,16 @@ class StockTransactionController extends Controller
         ]);
     }
 
+    /**
+     * @param  array{invoice_number?: string, destination?: string, transaction_date?: string}  $details
+     */
     private function recordMovement(
         Request $request,
         InventoryItem $item,
         string $direction,
         int $quantity,
         ?string $notes,
+        array $details = [],
     ): StockTransaction {
         return StockTransaction::create([
             'inventory_item_id' => $item->id,
@@ -221,14 +244,29 @@ class StockTransactionController extends Controller
             'item_category' => $item->category,
             'item_location' => $item->location,
             'notes' => $notes,
-        ]);
+        ] + $details);
     }
 
     private function movements(string $direction): LengthAwarePaginator
     {
         return StockTransaction::query()
             ->where('direction', $direction)
-            ->with('user')
+            ->select([
+                'id',
+                'user_id',
+                'direction',
+                'quantity',
+                'item_code',
+                'item_name',
+                'item_category',
+                'item_location',
+                'notes',
+                'invoice_number',
+                'destination',
+                'transaction_date',
+                'created_at',
+            ])
+            ->with('user:id,name')
             ->latest()
             ->paginate(10);
     }
@@ -242,5 +280,14 @@ class StockTransactionController extends Controller
         } while (InventoryItem::where('code', $code)->exists());
 
         return $code;
+    }
+
+    private function suggestedInvoiceNumber(): string
+    {
+        do {
+            $invoiceNumber = 'OUT-'.now()->format('Ymd').'-'.Str::upper(Str::random(8));
+        } while (StockTransaction::query()->where('invoice_number', $invoiceNumber)->exists());
+
+        return $invoiceNumber;
     }
 }

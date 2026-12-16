@@ -22,5 +22,5 @@
     @endif
 
     @include('stock-transactions._incoming-form')
-    @include('stock-transactions._history', ['historyTitle' => __('Incoming stock history')])
+    @include('stock-transactions._history', ['historyTitle' => __('Incoming stock history'), 'showOutgoingDetails' => false])
 @endsection

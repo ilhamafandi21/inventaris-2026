@@ -16,14 +16,27 @@ class InternalMovementController extends Controller
     public function index(): View
     {
         return view('internal-movements.index', [
-            'items' => InventoryItem::query()->orderBy('name')->get(),
+            'items' => InventoryItem::query()
+                ->orderBy('name')
+                ->get(['id', 'code', 'name', 'location']),
             'locations' => InventoryItem::query()
                 ->select('location')
                 ->distinct()
                 ->orderBy('location')
                 ->pluck('location'),
             'movements' => InternalMovement::query()
-                ->with('user')
+                ->select([
+                    'id',
+                    'user_id',
+                    'item_code',
+                    'item_name',
+                    'from_location',
+                    'to_location',
+                    'quantity_snapshot',
+                    'notes',
+                    'created_at',
+                ])
+                ->with('user:id,name')
                 ->latest()
                 ->paginate(10),
         ]);

@@ -22,12 +22,16 @@ class StockTransaction extends Model
         'item_category',
         'item_location',
         'notes',
+        'invoice_number',
+        'destination',
+        'transaction_date',
     ];
 
     protected function casts(): array
     {
         return [
             'quantity' => 'integer',
+            'transaction_date' => 'datetime',
         ];
     }
 

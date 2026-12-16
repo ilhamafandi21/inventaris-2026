@@ -42,7 +42,7 @@
         </form>
 
         <div class="table-summary">
-            <span>{{ __('Showing') }} <strong>{{ $items->count() }}</strong> {{ __('items') }}</span>
+            <span>{{ __('Showing') }} <strong>{{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }}</strong> {{ __('items') }}</span>
         </div>
 
         @if ($items->isEmpty())
@@ -98,6 +98,9 @@
                     </tbody>
                 </table>
             </div>
+            @if ($items->hasPages())
+                <div class="pagination-wrap">{{ $items->links() }}</div>
+            @endif
         @endif
     </section>
 @endsection

@@ -38,9 +38,25 @@
                     @error('inventory_item_id')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="form-field">
+                    <label for="invoice_number">{{ __('Invoice number') }} <span>*</span></label>
+                    <input id="invoice_number" name="invoice_number" type="text" maxlength="50" value="{{ old('invoice_number', $suggestedInvoiceNumber) }}" required>
+                    <small>{{ __('An invoice number is generated automatically and can be edited.') }}</small>
+                    @error('invoice_number')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="form-field">
+                    <label for="transaction_date">{{ __('Transaction date') }} <span>*</span></label>
+                    <input id="transaction_date" name="transaction_date" type="datetime-local" value="{{ old('transaction_date', now()->format('Y-m-d\TH:i')) }}" required>
+                    @error('transaction_date')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="form-field">
                     <label for="quantity">{{ __('Quantity issued') }} <span>*</span></label>
                     <input id="quantity" name="quantity" type="number" min="1" max="999999" value="{{ old('quantity', 1) }}" required>
                     @error('quantity')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="form-field form-field-wide">
+                    <label for="destination">{{ __('Destination') }} <span>*</span></label>
+                    <input id="destination" name="destination" type="text" maxlength="150" value="{{ old('destination') }}" required>
+                    @error('destination')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="form-field form-field-wide">
                     <label for="notes">{{ __('Notes') }}</label>
@@ -56,5 +72,5 @@
         </form>
     @endif
 
-    @include('stock-transactions._history', ['historyTitle' => __('Outgoing stock history')])
+    @include('stock-transactions._history', ['historyTitle' => __('Outgoing stock history'), 'showOutgoingDetails' => true])
 @endsection

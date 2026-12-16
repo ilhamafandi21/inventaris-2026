@@ -16,9 +16,11 @@ class InventoryItemController extends Controller
     {
         return view('inventory.index', [
             'items' => InventoryItem::query()
+                ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date'])
                 ->filtered($request->validated())
                 ->orderBy('code')
-                ->get(),
+                ->simplePaginate(25)
+                ->withQueryString(),
             'filters' => $request->validated(),
             'categories' => Category::query()->orderBy('name')->pluck('name'),
             'conditions' => InventoryItem::CONDITIONS,

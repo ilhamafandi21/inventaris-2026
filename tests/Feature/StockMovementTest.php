@@ -63,6 +63,20 @@ class StockMovementTest extends TestCase
             ->assertSee(route('stock.in.create'));
     }
 
+    public function test_stock_out_form_prefills_an_editable_invoice_and_current_date(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 16)->setTime(10, 30));
+        $this->createItem(quantity: 1);
+
+        $this->get(route('stock.out.create'))
+            ->assertOk()
+            ->assertSee('name="invoice_number"', false)
+            ->assertSee('value="OUT-20261216-', false)
+            ->assertSee('type="datetime-local"', false)
+            ->assertSee('value="2026-12-16T10:30"', false)
+            ->assertSee('name="destination"', false);
+    }
+
     public function test_stock_out_reduces_quantity_and_rejects_more_than_available(): void
     {
         $item = $this->createItem(quantity: 4);
@@ -70,6 +84,9 @@ class StockMovementTest extends TestCase
         $this->post(route('stock.out.store'), [
             'inventory_item_id' => $item->id,
             'quantity' => 3,
+            'invoice_number' => 'OUT-20261216-TEST0001',
+            'destination' => 'Ruang rapat',
+            'transaction_date' => '2026-12-16T10:30',
         ])->assertRedirect(route('stock.out.create'));
 
         $this->assertDatabaseHas('inventory_items', ['id' => $item->id, 'quantity' => 1]);
@@ -77,15 +94,24 @@ class StockMovementTest extends TestCase
             'inventory_item_id' => $item->id,
             'direction' => 'out',
             'quantity' => 3,
+            'invoice_number' => 'OUT-20261216-TEST0001',
+            'destination' => 'Ruang rapat',
+            'transaction_date' => '2026-12-16 10:30:00',
         ]);
         $this->get(route('stock.out.create'))
             ->assertOk()
             ->assertSee('Riwayat barang keluar');
+        $this->get(route('stock.out.create'))
+            ->assertSee('OUT-20261216-TEST0001')
+            ->assertSee('Ruang rapat');
 
         $this->from(route('stock.out.create'))
             ->post(route('stock.out.store'), [
                 'inventory_item_id' => $item->id,
                 'quantity' => 2,
+                'invoice_number' => 'OUT-20261216-TEST0002',
+                'destination' => 'Ruang rapat',
+                'transaction_date' => '2026-12-16T10:30',
             ])
             ->assertRedirect(route('stock.out.create'))
             ->assertSessionHasErrors('quantity');
@@ -102,6 +128,9 @@ class StockMovementTest extends TestCase
             'inventory_item_id' => $item->id,
             'quantity' => 1,
             'notes' => 'Dipinjam',
+            'invoice_number' => 'OUT-20261216-TEST0003',
+            'destination' => 'Ruang administrasi',
+            'transaction_date' => '2026-12-16T10:30',
         ])->assertRedirect(route('stock.out.create'));
 
         $transaction = StockTransaction::firstOrFail();
@@ -113,6 +142,7 @@ class StockMovementTest extends TestCase
             'item_code' => $item->code,
             'item_name' => $item->name,
             'notes' => 'Dipinjam',
+            'invoice_number' => 'OUT-20261216-TEST0003',
         ]);
 
         $this->get(route('stock.out.create'))
@@ -120,6 +150,29 @@ class StockMovementTest extends TestCase
             ->assertSee($item->code)
             ->assertSee($item->name)
             ->assertSee('Barang keluar');
+    }
+
+    public function test_stock_out_rejects_a_duplicate_invoice_without_changing_stock(): void
+    {
+        $item = $this->createItem(quantity: 2);
+        $payload = [
+            'inventory_item_id' => $item->id,
+            'quantity' => 1,
+            'invoice_number' => 'OUT-DUPLICATE-001',
+            'destination' => 'Ruang rapat',
+            'transaction_date' => '2026-12-16T10:30',
+        ];
+
+        $this->post(route('stock.out.store'), $payload)
+            ->assertRedirect(route('stock.out.create'));
+
+        $this->from(route('stock.out.create'))
+            ->post(route('stock.out.store'), $payload)
+            ->assertRedirect(route('stock.out.create'))
+            ->assertSessionHasErrors('invoice_number');
+
+        $this->assertDatabaseHas('inventory_items', ['id' => $item->id, 'quantity' => 1]);
+        $this->assertDatabaseCount('stock_transactions', 1);
     }
 
     public function test_inventory_list_shows_all_items_and_filters_by_item_details(): void
@@ -151,6 +204,29 @@ class StockMovementTest extends TestCase
             ->assertDontSee('Meja')
             ->assertViewHas('items', fn ($items) => $items->count() === 1
                 && $items->first()->name === 'Monitor');
+    }
+
+    public function test_inventory_list_paginates_all_items_without_requiring_filters(): void
+    {
+        for ($index = 1; $index <= 26; $index++) {
+            InventoryItem::create([
+                'code' => sprintf('INV-%03d', $index),
+                'name' => 'Barang '.$index,
+                'category' => 'Elektronik',
+                'location' => 'Ruang kerja',
+                'quantity' => 1,
+                'condition' => 'baik',
+            ]);
+        }
+
+        $this->get(route('inventory.index'))
+            ->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->count() === 25 && $items->hasMorePages());
+
+        $this->get(route('inventory.index', ['page' => 2]))
+            ->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->count() === 1
+                && $items->first()->name === 'Barang 26');
     }
 
     private function createItem(int $quantity): InventoryItem

@@ -21,6 +21,9 @@ class EnsureDatabaseIsReady
             || ! Schema::hasTable('stock_transactions')
             || ! Schema::hasColumn('stock_transactions', 'item_category')
             || ! Schema::hasColumn('stock_transactions', 'item_location')
+            || ! Schema::hasColumn('stock_transactions', 'invoice_number')
+            || ! Schema::hasColumn('stock_transactions', 'destination')
+            || ! Schema::hasColumn('stock_transactions', 'transaction_date')
             || ! Schema::hasTable('internal_movements');
 
         if ($needsMigration) {

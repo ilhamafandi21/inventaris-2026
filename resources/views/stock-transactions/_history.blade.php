@@ -18,6 +18,10 @@
                 <thead>
                     <tr>
                         <th>{{ __('Date') }}</th>
+                        @if ($showOutgoingDetails)
+                            <th>{{ __('Invoice number') }}</th>
+                            <th>{{ __('Destination') }}</th>
+                        @endif
                         <th>{{ __('Item') }}</th>
                         <th>{{ __('Category') }}</th>
                         <th>{{ __('Location') }}</th>
@@ -29,7 +33,11 @@
                 <tbody>
                     @foreach ($history as $transaction)
                         <tr>
-                            <td>{{ $transaction->created_at->translatedFormat('d M Y H:i') }}</td>
+                            <td>{{ ($transaction->transaction_date ?? $transaction->created_at)->translatedFormat('d M Y H:i') }}</td>
+                            @if ($showOutgoingDetails)
+                                <td>{{ $transaction->invoice_number ?: '—' }}</td>
+                                <td>{{ $transaction->destination ?: '—' }}</td>
+                            @endif
                             <td>
                                 <strong>{{ $transaction->item_name }}</strong>
                                 <small class="cell-subtitle">{{ $transaction->item_code }}</small>

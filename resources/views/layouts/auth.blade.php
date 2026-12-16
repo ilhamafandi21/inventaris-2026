@@ -32,6 +32,6 @@
 
         @yield('content')
     </main>
-    <script src="{{ asset('js/preferences.js') }}"></script>
+    <script src="{{ asset('js/preferences.js') }}" defer></script>
 </body>
 </html>

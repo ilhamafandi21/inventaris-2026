@@ -10,12 +10,23 @@ class DashboardController extends Controller
 {
     public function __invoke(): View
     {
+        $inventoryStatistics = InventoryItem::query()
+            ->selectRaw(
+                'COUNT(*) as item_count, COALESCE(SUM(quantity), 0) as unit_count, '
+                .'SUM(CASE WHEN quantity <= ? THEN 1 ELSE 0 END) as low_stock_count',
+                [3],
+            )
+            ->first();
+
         return view('dashboard', [
-            'itemCount' => InventoryItem::count(),
-            'unitCount' => (int) InventoryItem::sum('quantity'),
-            'lowStockCount' => InventoryItem::where('quantity', '<=', 3)->count(),
+            'itemCount' => (int) $inventoryStatistics->item_count,
+            'unitCount' => (int) $inventoryStatistics->unit_count,
+            'lowStockCount' => (int) $inventoryStatistics->low_stock_count,
             'categoryCount' => Category::count(),
-            'latestItems' => InventoryItem::latest()->limit(5)->get(),
+            'latestItems' => InventoryItem::query()
+                ->latest('updated_at')
+                ->limit(5)
+                ->get(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition']),
         ]);
     }
 }
