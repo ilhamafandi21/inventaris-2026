@@ -42,3 +42,30 @@ document.querySelectorAll('[data-stock-item-form]').forEach((form) => {
     selector.addEventListener('change', updatePanels);
     updatePanels();
 });
+
+document.querySelectorAll('[data-bulk-delete-form]').forEach((form) => {
+    const itemCheckboxes = Array.from(document.querySelectorAll('[data-bulk-delete-item]'))
+        .filter((checkbox) => checkbox.form === form);
+    const selectAllCheckbox = Array.from(document.querySelectorAll('[data-bulk-select-all]'))
+        .find((checkbox) => checkbox.form === form);
+    const submitButton = form.querySelector('[data-bulk-delete-button]');
+
+    const updateSelection = () => {
+        const selectedCount = itemCheckboxes.filter((checkbox) => checkbox.checked).length;
+
+        submitButton.disabled = selectedCount === 0;
+        selectAllCheckbox.checked = itemCheckboxes.length > 0 && selectedCount === itemCheckboxes.length;
+        selectAllCheckbox.indeterminate = selectedCount > 0 && selectedCount < itemCheckboxes.length;
+    };
+
+    itemCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
+    selectAllCheckbox.addEventListener('change', () => {
+        itemCheckboxes.forEach((checkbox) => {
+            checkbox.checked = selectAllCheckbox.checked;
+        });
+
+        updateSelection();
+    });
+
+    updateSelection();
+});

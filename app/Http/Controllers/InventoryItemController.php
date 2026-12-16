@@ -12,6 +12,8 @@ use Illuminate\Validation\Rule;
 
 class InventoryItemController extends Controller
 {
+    private const PER_PAGE = 10;
+
     public function index(InventoryFilterRequest $request): View
     {
         return view('inventory.index', [
@@ -19,7 +21,7 @@ class InventoryItemController extends Controller
                 ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date'])
                 ->filtered($request->validated())
                 ->orderBy('code')
-                ->simplePaginate(25)
+                ->simplePaginate(self::PER_PAGE)
                 ->withQueryString(),
             'filters' => $request->validated(),
             'categories' => Category::query()->orderBy('name')->pluck('name'),
@@ -48,6 +50,27 @@ class InventoryItemController extends Controller
         $item->delete();
 
         return to_route('inventory.index')->with('success', __('Inventory item deleted successfully.'));
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'item_ids' => [
+                'required',
+                'array',
+                'min:1',
+                'max:'.self::PER_PAGE,
+                Rule::exists('inventory_items', 'id'),
+            ],
+            'item_ids.*' => ['required', 'integer'],
+        ]);
+
+        $deletedCount = InventoryItem::query()
+            ->whereIn('id', $data['item_ids'])
+            ->delete();
+
+        return to_route('inventory.index')
+            ->with('success', __('Deleted :count inventory items successfully.', ['count' => $deletedCount]));
     }
 
     private function validatedData(Request $request, ?InventoryItem $item = null): array

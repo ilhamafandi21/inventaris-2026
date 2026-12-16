@@ -41,8 +41,15 @@
             </div>
         </form>
 
-        <div class="table-summary">
+        <div class="table-summary inventory-selection-actions">
             <span>{{ __('Showing') }} <strong>{{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }}</strong> {{ __('items') }}</span>
+            @if ($items->isNotEmpty())
+                <form id="bulk-delete-form" method="POST" action="{{ route('inventory.bulk-destroy') }}" data-bulk-delete-form onsubmit="return confirm(@js(__('Delete the selected items from inventory?')))">
+                    @csrf
+                    @method('DELETE')
+                    <button class="button button-secondary action-danger" type="submit" data-bulk-delete-button>{{ __('Delete selected') }}</button>
+                </form>
+            @endif
         </div>
 
         @if ($items->isEmpty())
@@ -56,6 +63,10 @@
                 <table>
                     <thead>
                         <tr>
+                            <th>
+                                <input type="checkbox" data-bulk-select-all form="bulk-delete-form" aria-label="{{ __('Select all items on this page') }}">
+                            </th>
+                            <th>{{ __('No.') }}</th>
                             <th>{{ __('Code') }}</th>
                             <th>{{ __('Item name') }}</th>
                             <th>{{ __('Category') }}</th>
@@ -69,6 +80,10 @@
                     <tbody>
                         @foreach ($items as $item)
                             <tr>
+                                <td>
+                                    <input type="checkbox" name="item_ids[]" value="{{ $item->id }}" data-bulk-delete-item form="bulk-delete-form" aria-label="{{ __('Select :item', ['item' => $item->name]) }}">
+                                </td>
+                                <td>{{ ($items->firstItem() ?? 1) + $loop->index }}</td>
                                 <td><span class="code-chip">{{ $item->code }}</span></td>
                                 <td><strong>{{ $item->name }}</strong></td>
                                 <td>{{ $item->category }}</td>

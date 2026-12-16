@@ -113,7 +113,10 @@ class InventoryReportTest extends TestCase
         $this->assertDatabaseCount('inventory_items', 20);
         $this->get(route('inventory.index'))
             ->assertOk()
-            ->assertViewHas('items', fn ($items) => $items->count() === 20);
+            ->assertViewHas('items', fn ($items) => $items->count() === 10 && $items->hasMorePages());
+        $this->get(route('inventory.index', ['page' => 2]))
+            ->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->count() === 10 && ! $items->hasMorePages());
 
         $this->seed(DatabaseSeeder::class);
         $this->assertDatabaseCount('inventory_items', 20);

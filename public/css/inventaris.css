@@ -109,6 +109,9 @@ td strong { color: #28372f; font-size: 11px; font-weight: 700; }
 .clear-link { color: #78847e; font-size: 11px; font-weight: 600; }
 .table-summary { padding: 12px 18px; color: #839087; font-size: 10px; }
 .table-summary strong { color: #435149; }
+.inventory-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inventory-selection-actions form { margin: 0; }
+.inventory-selection-actions button:disabled { cursor: not-allowed; opacity: .55; }
 .quantity { color: #526057; }
 .quantity-low { color: #b26c16; font-weight: 700; }
 .cell-subtitle { display: block; margin-top: 4px; color: #98a29c; font-size: 9px; }

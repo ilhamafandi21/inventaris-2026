@@ -2,6 +2,7 @@
 
 return [
     'accepted' => ':attribute harus diterima.',
+    'array' => ':attribute harus berupa daftar pilihan.',
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',
     'date' => ':attribute harus berupa tanggal yang valid.',
     'date_format' => ':attribute tidak sesuai dengan format yang valid.',
@@ -10,10 +11,12 @@ return [
     'in' => 'Pilihan :attribute tidak valid.',
     'integer' => ':attribute harus berupa bilangan bulat.',
     'max' => [
+        'array' => ':attribute tidak boleh memiliki lebih dari :max pilihan.',
         'numeric' => ':attribute tidak boleh lebih dari :max.',
         'string' => ':attribute tidak boleh lebih dari :max karakter.',
     ],
     'min' => [
+        'array' => ':attribute harus berisi setidaknya :min pilihan.',
         'numeric' => ':attribute minimal :min.',
         'string' => ':attribute minimal :min karakter.',
     ],
@@ -31,6 +34,7 @@ return [
         'invoice_number' => 'nomor invoice',
         'item_notes' => 'catatan barang',
         'item_mode' => 'jenis barang',
+        'item_ids' => 'barang yang dipilih',
         'location' => 'lokasi',
         'to_location' => 'lokasi tujuan',
         'new_location' => 'lokasi baru',

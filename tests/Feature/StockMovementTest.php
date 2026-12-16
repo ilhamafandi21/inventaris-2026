@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\InternalMovement;
 use App\Models\InventoryItem;
 use App\Models\StockTransaction;
 use App\Models\User;
@@ -208,7 +209,7 @@ class StockMovementTest extends TestCase
 
     public function test_inventory_list_paginates_all_items_without_requiring_filters(): void
     {
-        for ($index = 1; $index <= 26; $index++) {
+        for ($index = 1; $index <= 11; $index++) {
             InventoryItem::create([
                 'code' => sprintf('INV-%03d', $index),
                 'name' => 'Barang '.$index,
@@ -221,12 +222,139 @@ class StockMovementTest extends TestCase
 
         $this->get(route('inventory.index'))
             ->assertOk()
-            ->assertViewHas('items', fn ($items) => $items->count() === 25 && $items->hasMorePages());
+            ->assertSee('No.')
+            ->assertSee('data-bulk-select-all', false)
+            ->assertSee('data-bulk-delete-button', false)
+            ->assertSee('<td>10</td>', false)
+            ->assertViewHas('items', fn ($items) => $items->count() === 10 && $items->hasMorePages());
 
         $this->get(route('inventory.index', ['page' => 2]))
             ->assertOk()
+            ->assertSee('<td>11</td>', false)
             ->assertViewHas('items', fn ($items) => $items->count() === 1
-                && $items->first()->name === 'Barang 26');
+                && $items->first()->name === 'Barang 11');
+    }
+
+    public function test_bulk_delete_removes_selected_items_and_keeps_transaction_histories(): void
+    {
+        $firstItem = $this->createItem(quantity: 3);
+        $secondItem = InventoryItem::create([
+            'code' => 'INV-002',
+            'name' => 'Keyboard',
+            'category' => 'Elektronik',
+            'location' => 'Ruang kerja',
+            'quantity' => 2,
+            'condition' => 'baik',
+        ]);
+        $remainingItem = InventoryItem::create([
+            'code' => 'INV-003',
+            'name' => 'Meja',
+            'category' => 'Furnitur',
+            'location' => 'Ruang rapat',
+            'quantity' => 1,
+            'condition' => 'baik',
+        ]);
+        $stockTransaction = StockTransaction::create([
+            'inventory_item_id' => $firstItem->id,
+            'user_id' => $this->administrator->id,
+            'direction' => 'in',
+            'quantity' => 3,
+            'item_code' => $firstItem->code,
+            'item_name' => $firstItem->name,
+            'item_category' => $firstItem->category,
+            'item_location' => $firstItem->location,
+        ]);
+        $internalMovement = InternalMovement::create([
+            'inventory_item_id' => $secondItem->id,
+            'user_id' => $this->administrator->id,
+            'item_code' => $secondItem->code,
+            'item_name' => $secondItem->name,
+            'from_location' => 'Ruang kerja',
+            'to_location' => 'Ruang rapat',
+            'quantity_snapshot' => $secondItem->quantity,
+        ]);
+
+        $this->delete(route('inventory.bulk-destroy'), [
+            'item_ids' => [$firstItem->id, $secondItem->id],
+        ])->assertRedirect(route('inventory.index'))
+            ->assertSessionHas('success', 'Berhasil menghapus 2 barang inventaris.');
+
+        $this->assertDatabaseMissing('inventory_items', ['id' => $firstItem->id]);
+        $this->assertDatabaseMissing('inventory_items', ['id' => $secondItem->id]);
+        $this->assertModelExists($remainingItem);
+        $this->assertDatabaseHas('stock_transactions', [
+            'id' => $stockTransaction->id,
+            'inventory_item_id' => null,
+            'item_code' => $firstItem->code,
+            'item_name' => $firstItem->name,
+        ]);
+        $this->assertDatabaseHas('internal_movements', [
+            'id' => $internalMovement->id,
+            'inventory_item_id' => null,
+            'item_code' => $secondItem->code,
+            'item_name' => $secondItem->name,
+            'from_location' => 'Ruang kerja',
+            'to_location' => 'Ruang rapat',
+            'quantity_snapshot' => 2,
+        ]);
+    }
+
+    public function test_bulk_delete_requires_at_least_one_selected_item(): void
+    {
+        $item = $this->createItem(quantity: 3);
+
+        $this->from(route('inventory.index'))
+            ->delete(route('inventory.bulk-destroy'), ['item_ids' => []])
+            ->assertRedirect(route('inventory.index'))
+            ->assertSessionHasErrors('item_ids');
+
+        $this->assertModelExists($item);
+    }
+
+    public function test_bulk_delete_rejects_item_ids_that_do_not_exist(): void
+    {
+        $item = $this->createItem(quantity: 3);
+
+        $this->from(route('inventory.index'))
+            ->delete(route('inventory.bulk-destroy'), ['item_ids' => [999999]])
+            ->assertRedirect(route('inventory.index'))
+            ->assertSessionHasErrors('item_ids');
+
+        $this->assertModelExists($item);
+    }
+
+    public function test_bulk_delete_limits_selections_to_one_page(): void
+    {
+        $itemIds = [];
+
+        for ($index = 1; $index <= 11; $index++) {
+            $itemIds[] = InventoryItem::create([
+                'code' => sprintf('INV-%03d', $index),
+                'name' => 'Barang '.$index,
+                'category' => 'Elektronik',
+                'location' => 'Ruang kerja',
+                'quantity' => 1,
+                'condition' => 'baik',
+            ])->id;
+        }
+
+        $this->from(route('inventory.index'))
+            ->delete(route('inventory.bulk-destroy'), ['item_ids' => $itemIds])
+            ->assertRedirect(route('inventory.index'))
+            ->assertSessionHasErrors('item_ids');
+
+        $this->assertDatabaseCount('inventory_items', 11);
+    }
+
+    public function test_bulk_delete_is_restricted_to_administrators(): void
+    {
+        $item = $this->createItem(quantity: 3);
+        $this->actingAs(User::factory()->create(['is_admin' => false]));
+
+        $this->delete(route('inventory.bulk-destroy'), ['item_ids' => [$item->id]])
+            ->assertForbidden();
+
+        $this->assertModelExists($item);
     }
 
     private function createItem(int $quantity): InventoryItem

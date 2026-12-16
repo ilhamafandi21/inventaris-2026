@@ -44,6 +44,9 @@ Route::middleware(['auth', 'administrator'])->group(function (): void {
         ],
     ])->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
+    Route::delete('/inventaris/hapus-terpilih', [InventoryItemController::class, 'bulkDestroy'])
+        ->name('inventory.bulk-destroy');
+
     Route::resource('inventaris', InventoryItemController::class, [
         'parameters' => ['inventaris' => 'item'],
         'names' => [
