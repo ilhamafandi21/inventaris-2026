@@ -39,7 +39,13 @@
                     <p class="eyebrow">RUANG KERJA / {{ request()->routeIs('dashboard') ? 'RINGKASAN' : 'INVENTARIS' }}</p>
                     <span class="topbar-label">Pengelolaan aset perkantoran</span>
                 </div>
-                <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
+                <div class="topbar-actions">
+                    <span class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button class="logout-button" type="submit">Keluar</button>
+                    </form>
+                </div>
             </header>
 
             @if (session('success'))

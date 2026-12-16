@@ -11,8 +11,8 @@ class ExampleTest extends TestCase
 
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $response = $this->get('/setup');
 
-        $response->assertStatus(200);
+        $response->assertOk()->assertSee('Buat akun administrator');
     }
 }

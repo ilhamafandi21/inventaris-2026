@@ -3,12 +3,20 @@
 namespace Tests\Feature;
 
 use App\Models\InventoryItem;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class InventoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+    }
 
     public function test_dashboard_shows_inventory_summary(): void
     {
@@ -21,7 +29,7 @@ class InventoryTest extends TestCase
             'condition' => 'baik',
         ]);
 
-        $this->get('/')
+        $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Ringkasan inventaris')
             ->assertSee('Laptop');
