@@ -71,6 +71,9 @@
                             <td>
                                 <strong>{{ $transaction->item_name }}</strong>
                                 <small class="cell-subtitle">{{ $transaction->item_code }}</small>
+                                @if ($transaction->inventory_item_id === null)
+                                    <small class="deleted-item-note">{{ __('Item deleted: :code', ['code' => $transaction->item_code]) }}</small>
+                                @endif
                             </td>
                             <td>{{ $transaction->item_category ?: '—' }}</td>
                             <td>{{ $transaction->item_location ?: '—' }}</td>

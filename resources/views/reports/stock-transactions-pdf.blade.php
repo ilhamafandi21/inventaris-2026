@@ -25,6 +25,7 @@
                 <th>{{ __('Movement') }}</th>
                 <th>{{ __('Code') }}</th>
                 <th>{{ __('Item name') }}</th>
+                <th>{{ __('Item status') }}</th>
                 <th>{{ __('Category') }}</th>
                 <th>{{ __('Location') }}</th>
                 <th>{{ __('Quantity') }}</th>
@@ -41,6 +42,7 @@
                     <td>{{ __($directions[$transaction->direction]) }}</td>
                     <td>{{ $transaction->item_code }}</td>
                     <td>{{ $transaction->item_name }}</td>
+                    <td>{{ $transaction->inventory_item_id === null ? __('Item deleted: :code', ['code' => $transaction->item_code]) : __('Active') }}</td>
                     <td>{{ $transaction->item_category ?: '—' }}</td>
                     <td>{{ $transaction->item_location ?: '—' }}</td>
                     <td>{{ $transaction->quantity }}</td>
@@ -51,7 +53,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11">{{ __('No transactions found') }}</td>
+                    <td colspan="12">{{ __('No transactions found') }}</td>
                 </tr>
             @endforelse
         </tbody>

@@ -130,6 +130,7 @@ class InventoryReportTest extends TestCase
         $this->createMovement('in', $monitor, '2026-12-17 09:00:00');
         $this->createMovement('out', $monitor, '2026-12-17 10:00:00');
         $this->createMovement('out', $desk, '2026-12-17 11:00:00');
+        $monitor->delete();
 
         $pdfResponse = $this->get(route('stock.movements.pdf', [
             'direction' => 'in',
@@ -159,6 +160,7 @@ class InventoryReportTest extends TestCase
             $spreadsheet = IOFactory::load($temporaryFile);
 
             $this->assertSame('Monitor kantor', $spreadsheet->getActiveSheet()->getCell('D5')->getValue());
+            $this->assertSame('Barang telah dihapus. Kode barang: INV-001', $spreadsheet->getActiveSheet()->getCell('E5')->getValue());
             $this->assertSame(null, $spreadsheet->getActiveSheet()->getCell('D6')->getValue());
 
             $spreadsheet->disconnectWorksheets();

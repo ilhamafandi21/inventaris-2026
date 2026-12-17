@@ -187,6 +187,7 @@ class StockTransactionController extends Controller
         $transactions = $this->filteredMovements($direction, $filters)
             ->select([
                 'id',
+                'inventory_item_id',
                 'user_id',
                 'direction',
                 'quantity',
@@ -241,6 +242,7 @@ class StockTransactionController extends Controller
             ->orderByDesc('id')
             ->get([
                 'id',
+                'inventory_item_id',
                 'user_id',
                 'direction',
                 'quantity',
@@ -266,6 +268,7 @@ class StockTransactionController extends Controller
             __('Movement'),
             __('Code'),
             __('Item name'),
+            __('Item status'),
             __('Category'),
             __('Location'),
             __('Quantity'),
@@ -274,8 +277,8 @@ class StockTransactionController extends Controller
             __('Notes'),
             __('Recorded by'),
         ], null, 'A4');
-        $sheet->getStyle('A4:K4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:K4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFE8F6ED');
+        $sheet->getStyle('A4:L4')->getFont()->setBold(true);
+        $sheet->getStyle('A4:L4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFE8F6ED');
 
         $row = 5;
 
@@ -285,23 +288,26 @@ class StockTransactionController extends Controller
                 'B' => __(StockTransaction::DIRECTIONS[$transaction->direction]),
                 'C' => $transaction->item_code,
                 'D' => $transaction->item_name,
-                'E' => $transaction->item_category ?? '',
-                'F' => $transaction->item_location ?? '',
-                'H' => $transaction->invoice_number ?? '',
-                'I' => $transaction->destination ?? '',
-                'J' => $transaction->notes ?? '',
-                'K' => $transaction->user?->name ?? __('Administrator'),
+                'E' => $transaction->inventory_item_id === null
+                    ? __('Item deleted: :code', ['code' => $transaction->item_code])
+                    : __('Active'),
+                'F' => $transaction->item_category ?? '',
+                'G' => $transaction->item_location ?? '',
+                'I' => $transaction->invoice_number ?? '',
+                'J' => $transaction->destination ?? '',
+                'K' => $transaction->notes ?? '',
+                'L' => $transaction->user?->name ?? __('Administrator'),
             ];
 
             foreach ($values as $column => $value) {
                 $sheet->setCellValueExplicit($column.$row, $value, DataType::TYPE_STRING);
             }
 
-            $sheet->setCellValue('G'.$row, $transaction->quantity);
+            $sheet->setCellValue('H'.$row, $transaction->quantity);
             $row++;
         }
 
-        foreach (range('A', 'K') as $column) {
+        foreach (range('A', 'L') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
@@ -423,6 +429,7 @@ class StockTransactionController extends Controller
         return $this->filteredMovements($direction, $filters)
             ->select([
                 'id',
+                'inventory_item_id',
                 'user_id',
                 'direction',
                 'quantity',

@@ -13,7 +13,7 @@ Aplikasi web sederhana untuk mengelola inventaris kantor menggunakan Laravel dan
 - Mutasi Internal untuk memindahkan barang antar lokasi kantor; pilih lokasi yang sudah ada atau tambahkan lokasi baru. Jumlah stok tidak berubah dan riwayat perpindahan tersimpan.
 - Data Inventaris menampilkan seluruh barang dan stok saat ini, dengan pencarian serta filter kategori, lokasi, dan kondisi.
 - Menu Laporan menampilkan seluruh barang dan menyediakan filter yang sama serta unduhan PDF dan Excel (.xlsx).
-- Riwayat menyimpan snapshot barang agar tetap bisa ditelusuri meski detail barang berubah atau dihapus.
+- Riwayat transaksi menyimpan snapshot barang agar tetap bisa ditelusuri meski detail barang berubah. Jika barang dihapus, riwayat barang masuk/keluar dan laporan menandai barang telah dihapus beserta kode barangnya; penanda ini juga tersedia pada ekspor PDF dan Excel.
 - Pengelolaan detail barang, pencarian, filter, kondisi, lokasi, dan tanggal pembelian.
 - Kode barang otomatis berurutan (`INV-001`, `INV-002`, dan seterusnya), tetap dapat diedit, serta divalidasi unik.
 - Pilihan bahasa Indonesia/English dan mode gelap.

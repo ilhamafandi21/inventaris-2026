@@ -269,6 +269,17 @@ class StockMovementTest extends TestCase
         ])->assertRedirect(route('stock.out.create'));
 
         $transaction = StockTransaction::firstOrFail();
+        $incomingTransaction = StockTransaction::create([
+            'inventory_item_id' => $item->id,
+            'user_id' => $this->administrator->id,
+            'direction' => 'in',
+            'quantity' => 1,
+            'item_code' => $item->code,
+            'item_name' => $item->name,
+            'item_category' => $item->category,
+            'item_location' => $item->location,
+            'notes' => 'Barang masuk lama',
+        ]);
         $this->delete(route('inventory.destroy', $item));
 
         $this->assertDatabaseHas('stock_transactions', [
@@ -279,12 +290,27 @@ class StockMovementTest extends TestCase
             'notes' => 'Dipinjam',
             'invoice_number' => 'OUT-20261216-TEST0003',
         ]);
+        $this->assertDatabaseHas('stock_transactions', [
+            'id' => $incomingTransaction->id,
+            'inventory_item_id' => null,
+            'item_code' => $item->code,
+            'direction' => 'in',
+        ]);
 
         $this->get(route('stock.out.create'))
             ->assertOk()
             ->assertSee($item->code)
             ->assertSee($item->name)
+            ->assertSee('Barang telah dihapus. Kode barang: INV-001')
             ->assertSee('Barang keluar');
+
+        $this->get(route('stock.in.create'))
+            ->assertOk()
+            ->assertSee('Barang telah dihapus. Kode barang: INV-001');
+
+        $this->get(route('reports.index'))
+            ->assertOk()
+            ->assertSee('Barang telah dihapus. Kode barang: INV-001');
     }
 
     public function test_stock_out_rejects_a_duplicate_invoice_without_changing_stock(): void
