@@ -72,5 +72,9 @@
         </form>
     @endif
 
-    @include('stock-transactions._history', ['historyTitle' => __('Outgoing stock history'), 'showOutgoingDetails' => true])
+    @include('stock-transactions._history', [
+        'historyTitle' => __('Outgoing stock history'),
+        'showOutgoingDetails' => true,
+        'direction' => 'out',
+    ])
 @endsection

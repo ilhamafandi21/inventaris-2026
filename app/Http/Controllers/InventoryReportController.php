@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\InventoryFilterRequest;
 use App\Models\Category;
 use App\Models\InventoryItem;
+use App\Models\StockTransaction;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -22,6 +24,29 @@ class InventoryReportController extends Controller
 {
     public function index(InventoryFilterRequest $request): View
     {
+        $movementDateToRules = ['nullable', 'date'];
+
+        if ($request->filled('movement_date_from')) {
+            $movementDateToRules[] = 'after_or_equal:movement_date_from';
+        }
+
+        $movementFilters = $request->validate([
+            'movement_direction' => ['nullable', Rule::in(['all', 'in', 'out'])],
+            'movement_search' => ['nullable', 'string', 'max:100'],
+            'movement_category' => ['nullable', 'string', 'max:100'],
+            'movement_location' => ['nullable', 'string', 'max:150'],
+            'movement_date_from' => ['nullable', 'date'],
+            'movement_date_to' => $movementDateToRules,
+        ]);
+        $movementQueryFilters = [
+            'direction' => $movementFilters['movement_direction'] ?? 'all',
+            'search' => $movementFilters['movement_search'] ?? null,
+            'category' => $movementFilters['movement_category'] ?? null,
+            'location' => $movementFilters['movement_location'] ?? null,
+            'date_from' => $movementFilters['movement_date_from'] ?? null,
+            'date_to' => $movementFilters['movement_date_to'] ?? null,
+        ];
+
         return view('reports.index', [
             'items' => $this->filteredItems($request->validated())
                 ->select(['id', 'code', 'name', 'category', 'location', 'quantity', 'condition', 'purchase_date'])
@@ -31,6 +56,21 @@ class InventoryReportController extends Controller
             'filters' => $request->validated(),
             'categories' => Category::query()->orderBy('name')->pluck('name'),
             'conditions' => InventoryItem::CONDITIONS,
+            'movements' => StockTransaction::query()
+                ->filtered($movementQueryFilters)
+                ->with('user:id,name')
+                ->orderByRaw('COALESCE(transaction_date, created_at) DESC')
+                ->orderByDesc('id')
+                ->paginate(10, ['*'], 'movement_page')
+                ->withQueryString(),
+            'movementFilters' => $movementFilters,
+            'movementCategories' => StockTransaction::query()
+                ->whereNotNull('item_category')
+                ->select('item_category')
+                ->distinct()
+                ->orderBy('item_category')
+                ->pluck('item_category'),
+            'movementDirections' => StockTransaction::DIRECTIONS,
         ]);
     }
 

@@ -24,10 +24,17 @@ Route::middleware(['auth', 'administrator'])->group(function (): void {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/mutasi-internal', [InternalMovementController::class, 'index'])->name('internal-movements.index');
     Route::post('/mutasi-internal', [InternalMovementController::class, 'store'])->name('internal-movements.store');
+    Route::get('/barang-masuk/kode-baru', [StockTransactionController::class, 'suggestCode'])->name('stock.in.suggest-code');
     Route::get('/barang-masuk', [StockTransactionController::class, 'createIncoming'])->name('stock.in.create');
     Route::post('/barang-masuk', [StockTransactionController::class, 'storeIncoming'])->name('stock.in.store');
     Route::get('/barang-keluar', [StockTransactionController::class, 'createOutgoing'])->name('stock.out.create');
     Route::post('/barang-keluar', [StockTransactionController::class, 'storeOutgoing'])->name('stock.out.store');
+    Route::get('/mutasi-stok/{direction}/pdf', [StockTransactionController::class, 'exportPdf'])
+        ->where('direction', 'in|out|all')
+        ->name('stock.movements.pdf');
+    Route::get('/mutasi-stok/{direction}/excel', [StockTransactionController::class, 'exportExcel'])
+        ->where('direction', 'in|out|all')
+        ->name('stock.movements.excel');
     Route::get('/laporan', [InventoryReportController::class, 'index'])->name('reports.index');
     Route::get('/laporan/pdf', [InventoryReportController::class, 'pdf'])->name('reports.pdf');
     Route::get('/laporan/excel', [InventoryReportController::class, 'excel'])->name('reports.excel');

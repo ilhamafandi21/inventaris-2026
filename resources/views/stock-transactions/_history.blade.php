@@ -4,7 +4,37 @@
             <h2>{{ $historyTitle }}</h2>
             <p>{{ __('Total recorded transactions: :count.', ['count' => $history->total()]) }}</p>
         </div>
+        <div class="page-actions">
+            <a class="button button-secondary" href="{{ route('stock.movements.pdf', ['direction' => $direction] + $filters) }}">{{ __('Download PDF') }}</a>
+            <a class="button button-primary" href="{{ route('stock.movements.excel', ['direction' => $direction] + $filters) }}">{{ __('Download Excel') }}</a>
+        </div>
     </div>
+
+    <form class="history-filter" method="GET" action="{{ $direction === 'in' ? route('stock.in.create') : route('stock.out.create') }}">
+        <label class="search-field">
+            <span aria-hidden="true">⌕</span>
+            <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Search item, code, location, notes, or administrator...') }}" aria-label="{{ __('Search') }}">
+        </label>
+        <select name="category" aria-label="{{ __('Filter by category') }}">
+            <option value="">{{ __('All categories') }}</option>
+            @foreach ($historyCategories as $category)
+                <option value="{{ $category }}" @selected(($filters['category'] ?? '') === $category)>{{ $category }}</option>
+            @endforeach
+        </select>
+        <input type="search" name="location" value="{{ $filters['location'] ?? '' }}" placeholder="{{ __('Filter by location') }}" aria-label="{{ __('Filter by location') }}">
+        <label class="history-date">
+            {{ __('Date from') }}
+            <input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}">
+        </label>
+        <label class="history-date">
+            {{ __('Date to') }}
+            <input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}">
+        </label>
+        <div class="history-filter-actions">
+            <button class="button button-primary" type="submit">{{ __('Apply filters') }}</button>
+            <a class="button button-secondary" href="{{ $direction === 'in' ? route('stock.in.create') : route('stock.out.create') }}">{{ __('Clear filters') }}</a>
+        </div>
+    </form>
 
     @if ($history->isEmpty())
         <div class="empty-state">

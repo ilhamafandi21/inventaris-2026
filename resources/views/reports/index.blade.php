@@ -19,6 +19,9 @@
 
     <section class="panel">
         <form class="history-filter" method="GET" action="{{ route('reports.index') }}">
+            @foreach ($movementFilters as $key => $value)
+                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+            @endforeach
             <label class="search-field">
                 <span aria-hidden="true">⌕</span>
                 <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Search name, code, category, or location...') }}" aria-label="{{ __('Search inventory') }}">
@@ -86,4 +89,6 @@
             @endif
         @endif
     </section>
+
+    @include('reports._stock-movements')
 @endsection

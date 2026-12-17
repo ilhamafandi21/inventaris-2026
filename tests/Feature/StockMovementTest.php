@@ -33,6 +33,9 @@ class StockMovementTest extends TestCase
         $this->post(route('stock.in.store'), [
             'item_mode' => 'existing',
             'inventory_item_id' => $item->id,
+            'location' => 'Ruang penyimpanan',
+            'condition' => 'perlu_perbaikan',
+            'purchase_date' => '2026-12-17',
             'quantity' => 3,
             'notes' => 'Restock',
         ])->assertRedirect(route('stock.in.create'));
@@ -40,6 +43,9 @@ class StockMovementTest extends TestCase
         $this->assertDatabaseHas('inventory_items', [
             'id' => $item->id,
             'quantity' => 8,
+            'location' => 'Ruang penyimpanan',
+            'condition' => 'perlu_perbaikan',
+            'purchase_date' => '2026-12-17 00:00:00',
         ]);
         $this->assertDatabaseHas('stock_transactions', [
             'inventory_item_id' => $item->id,
@@ -47,13 +53,141 @@ class StockMovementTest extends TestCase
             'quantity' => 3,
             'notes' => 'Restock',
             'item_category' => 'Elektronik',
-            'item_location' => 'Ruang kerja',
+            'item_location' => 'Ruang penyimpanan',
         ]);
 
         $this->get(route('stock.in.create'))
             ->assertOk()
             ->assertSee('Riwayat barang masuk')
             ->assertSee('Restock');
+    }
+
+    public function test_stock_in_form_defaults_purchase_date_to_today_for_existing_items(): void
+    {
+        $this->travelTo('2026-12-17 10:30:00');
+        $this->createItem(quantity: 1);
+
+        $this->get(route('stock.in.create'))
+            ->assertOk()
+            ->assertSee('name="location"', false)
+            ->assertSee('name="condition"', false)
+            ->assertSee('name="purchase_date" type="date" value="2026-12-17"', false);
+    }
+
+    public function test_stock_in_limit_failure_does_not_update_existing_item_details(): void
+    {
+        $item = $this->createItem(quantity: 999999);
+
+        $this->from(route('stock.in.create'))
+            ->post(route('stock.in.store'), [
+                'item_mode' => 'existing',
+                'inventory_item_id' => $item->id,
+                'location' => 'Ruang penyimpanan',
+                'condition' => 'perlu_perbaikan',
+                'purchase_date' => '2026-12-17',
+                'quantity' => 1,
+            ])
+            ->assertRedirect(route('stock.in.create'))
+            ->assertSessionHasErrors('quantity');
+
+        $this->assertDatabaseHas('inventory_items', [
+            'id' => $item->id,
+            'quantity' => 999999,
+            'location' => 'Ruang kerja',
+            'condition' => 'baik',
+            'purchase_date' => null,
+        ]);
+        $this->assertDatabaseCount('stock_transactions', 0);
+    }
+
+    public function test_incoming_and_outgoing_history_filters_apply_direction_and_date(): void
+    {
+        $monitor = $this->createItem(quantity: 5);
+        $keyboard = InventoryItem::create([
+            'code' => 'INV-002',
+            'name' => 'Keyboard',
+            'category' => 'Elektronik',
+            'location' => 'Ruang kerja',
+            'quantity' => 3,
+            'condition' => 'baik',
+        ]);
+        $this->createMovement('in', $monitor, '2026-12-16 10:00:00');
+        $this->createMovement('in', $keyboard, '2026-12-17 10:00:00');
+        $this->createMovement('out', $monitor, '2026-12-17 11:00:00');
+
+        $this->get(route('stock.in.create', [
+            'search' => 'Keyboard',
+            'date_from' => '2026-12-17',
+        ]))
+            ->assertOk()
+            ->assertViewHas('history', fn ($history) => $history->total() === 1
+                && $history->first()->direction === 'in');
+
+        $this->get(route('stock.out.create', [
+            'search' => 'Monitor',
+            'date_from' => '2026-12-17',
+        ]))
+            ->assertOk()
+            ->assertViewHas('history', fn ($history) => $history->total() === 1
+                && $history->first()->direction === 'out');
+    }
+
+    public function test_new_stock_item_rejects_duplicate_code_with_a_specific_message(): void
+    {
+        $item = $this->createItem(quantity: 5);
+
+        $this->followingRedirects()
+            ->from(route('stock.in.create'))
+            ->post(route('stock.in.store'), [
+                'item_mode' => 'new',
+                'code' => ' inv-001 ',
+                'name' => 'Laptop',
+                'category' => 'Elektronik',
+                'location' => 'Ruang kerja',
+                'condition' => 'baik',
+                'quantity' => 1,
+            ])
+            ->assertOk()
+            ->assertSee('Kode barang ini sudah ada. Harap ganti kode barang.')
+            ->assertSee('data-code-duplicate-message="Kode barang ini sudah ada. Harap ganti kode barang."', false)
+            ->assertSee('data-code-refresh', false);
+
+        $this->assertDatabaseCount('inventory_items', 1);
+        $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertDatabaseHas('inventory_items', ['id' => $item->id, 'quantity' => 5]);
+    }
+
+    public function test_code_suggestion_skips_existing_item_codes(): void
+    {
+        InventoryItem::create([
+            'code' => 'INV-002',
+            'name' => 'Monitor',
+            'category' => 'Elektronik',
+            'location' => 'Ruang kerja',
+            'quantity' => 1,
+            'condition' => 'baik',
+        ]);
+        InventoryItem::create([
+            'code' => 'INV-003',
+            'name' => 'Keyboard',
+            'category' => 'Elektronik',
+            'location' => 'Ruang kerja',
+            'quantity' => 1,
+            'condition' => 'baik',
+        ]);
+
+        $this->get(route('stock.in.suggest-code', ['current' => 'INV-004']))
+            ->assertOk()
+            ->assertExactJson(['code' => 'INV-005']);
+
+        $this->assertDatabaseMissing('inventory_items', ['code' => 'INV-005']);
+    }
+
+    public function test_code_suggestion_is_restricted_to_administrators(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => false]))
+            ->get(route('stock.in.suggest-code'))
+            ->assertForbidden();
     }
 
     public function test_stock_out_form_explains_when_there_is_no_available_stock(): void
@@ -366,6 +500,23 @@ class StockMovementTest extends TestCase
             'location' => 'Ruang kerja',
             'quantity' => $quantity,
             'condition' => 'baik',
+        ]);
+    }
+
+    private function createMovement(string $direction, InventoryItem $item, string $transactionDate): StockTransaction
+    {
+        return StockTransaction::create([
+            'inventory_item_id' => $item->id,
+            'user_id' => $this->administrator->id,
+            'direction' => $direction,
+            'quantity' => 1,
+            'item_code' => $item->code,
+            'item_name' => $item->name,
+            'item_category' => $item->category,
+            'item_location' => $item->location,
+            'transaction_date' => $transactionDate,
+            'invoice_number' => $direction === 'out' ? 'OUT-'.$item->code : null,
+            'destination' => $direction === 'out' ? 'Ruang rapat' : null,
         ]);
     }
 }
