@@ -6,13 +6,15 @@ This repository deploys the Laravel application to an Ubuntu VPS using GitHub Ac
 
 Add these under **Settings -> Secrets and variables -> Actions**:
 
-- `VPS_HOST`: VPS public IP or hostname.
-- `VPS_USER`: SSH user with permission to run Docker (the current VPS setup uses `root`).
-- `VPS_SSH_KEY`: private SSH key for the deployment user.
-- `VPS_PORT`: SSH port (usually `22`).
-- `GHCR_READ_TOKEN`: GitHub Personal Access Token (classic) with `read:packages` permission. The package must be readable by this account.
+- `VPS_HOST`: `38.101.58.68` (or the VPS hostname).
+- `VPS_USER`: `deploy-inventaris` (dedicated deployment account; do not use the existing `deploy` account).
+- `VPS_SSH_KEY`: contents of the private key paired with `/home/deploy-inventaris/.ssh/authorized_keys_inventaris`. Never commit or share this key.
+- `VPS_PORT`: `22` unless SSH uses another port.
+- `GHCR_READ_TOKEN`: GitHub Personal Access Token (classic) with `read:packages` permission. The token owner must be able to read this repository's GHCR package.
 
-The workflow uses the built-in `GITHUB_TOKEN` to publish images. The separate `GHCR_READ_TOKEN` is only used by the VPS to pull the private image.
+The workflow uses the built-in `GITHUB_TOKEN` to publish images. The separate `GHCR_READ_TOKEN` is used by the VPS to pull the image.
+
+The `deploy-inventaris` account must be able to run Docker (normally by membership in the `docker` group). This grants root-equivalent control of the host.
 
 ## One-time VPS environment file
 
@@ -47,11 +49,7 @@ QUEUE_CONNECTION=database
 FILESYSTEM_DISK=local
 ```
 
-Generate a key with `php artisan key:generate --show` in a trusted Laravel environment, then place the returned value in `APP_KEY`. Generate a unique strong database password. Keep this file readable only by root:
-
-```bash
-chmod 600 /opt/inventaris-2026/.env
-```
+Generate a key with `php artisan key:generate --show` in a trusted Laravel environment, then place the returned value in `APP_KEY`. Generate a unique strong database password. Keep this file readable only by root and the deployment group as required by the Docker workflow; use restrictive permissions such as `chmod 640` with an appropriate group owner. Never commit this file.
 
 Do not use `docker compose down -v`; it deletes the persistent PostgreSQL volume.
 
@@ -63,10 +61,10 @@ Point the domain's DNS A record to the VPS public IPv4 address. If an AAAA recor
 
 Every push to `main` runs:
 
-1. Laravel tests on PHP 8.3.
+1. Laravel dependency installation and tests on PHP 8.4.
 2. Docker image build.
 3. Push `latest` and commit-SHA tags to GHCR.
-4. Copy production Compose/Caddy configuration to the VPS over SSH.
+4. Copy production Compose/Caddy configuration to the VPS over SSH as `deploy-inventaris`.
 5. Pull the new image and run `docker compose up -d`.
 
-The app container runs `php artisan migrate --force` before Apache starts. PostgreSQL data is stored in the named Docker volume `inventaris_2026_postgres_data`.
+The production image uses PHP 8.4 to match the Symfony 8.2 packages locked by Composer. The app container runs `php artisan migrate --force` before Apache starts. PostgreSQL data is stored in the named Docker volume `inventaris_2026_postgres_data`.
