@@ -1,46 +1,42 @@
 # Production deployment
 
-This repository deploys the Laravel application to an Ubuntu VPS using GitHub Actions, GitHub Container Registry (GHCR), Docker Compose, and Caddy.
+The production stack uses the VPS host's existing NGINX as the public reverse proxy. Docker publishes the Laravel/Apache container only on `127.0.0.1:8081`; PostgreSQL is reachable only on the private Compose network. The deployment does not bind Docker to host ports 80 or 443 and does not replace the host NGINX service.
 
 ## GitHub Actions secrets
 
 Add these under **Settings -> Secrets and variables -> Actions**:
 
 - `VPS_HOST`: `38.101.58.68` (or the VPS hostname).
-- `VPS_USER`: `deploy-inventaris` (dedicated deployment account; do not use the existing `deploy` account).
-- `VPS_SSH_KEY`: contents of the private key paired with `/home/deploy-inventaris/.ssh/authorized_keys_inventaris`. Never commit or share this key.
-- `VPS_PORT`: `22` unless SSH uses another port.
-- `GHCR_READ_TOKEN`: GitHub Personal Access Token (classic) with `read:packages` permission. The token owner must be able to read this repository's GHCR package.
+- `VPS_USER`: `deploy-inventaris`.
+- `VPS_SSH_KEY`: the private key paired with `/home/deploy-inventaris/.ssh/authorized_keys_inventaris`. Never commit or share this key.
+- `VPS_PORT`: `22`.
+- `GHCR_READ_TOKEN`: GitHub Personal Access Token (classic) with `read:packages`, owned by an account that can read this repository's GHCR package.
 
-The workflow uses the built-in `GITHUB_TOKEN` to publish images. The separate `GHCR_READ_TOKEN` is used by the VPS to pull the image.
+The workflow uses the built-in `GITHUB_TOKEN` to publish the image. The VPS uses `GHCR_READ_TOKEN` to pull it. The `deploy-inventaris` account must be able to run Docker; membership in the `docker` group grants root-equivalent control of the host.
 
-The `deploy-inventaris` account must be able to run Docker (normally by membership in the `docker` group). This grants root-equivalent control of the host.
+## One-time application environment
 
-## One-time VPS environment file
+Create `/opt/inventaris-2026/.env` on the VPS. This file is not copied from GitHub and must never be committed.
 
-Create `/opt/inventaris-2026/.env` on the VPS. Do not commit this file.
-
-Minimum values:
+At minimum, set the Laravel environment variables required by this application, including:
 
 ```dotenv
 APP_NAME="Inventaris Kantor"
 APP_ENV=production
-APP_KEY=base64:REPLACE_WITH_GENERATED_KEY
+APP_KEY=base64:GENERATE_A_FRESH_KEY
 APP_DEBUG=false
-APP_URL=https://your-domain.example
+APP_URL=https://inventaris.vibekoding.biz.id
 APP_LOCALE=id
 APP_FALLBACK_LOCALE=en
 LOG_CHANNEL=stack
 LOG_LEVEL=warning
-
-APP_DOMAIN=your-domain.example
 
 DB_CONNECTION=pgsql
 DB_HOST=db
 DB_PORT=5432
 DB_DATABASE=inventaris
 DB_USERNAME=inventaris
-DB_PASSWORD=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
+DB_PASSWORD=GENERATE_A_UNIQUE_LONG_RANDOM_PASSWORD
 
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
@@ -49,22 +45,43 @@ QUEUE_CONNECTION=database
 FILESYSTEM_DISK=local
 ```
 
-Generate a key with `php artisan key:generate --show` in a trusted Laravel environment, then place the returned value in `APP_KEY`. Generate a unique strong database password. Keep this file readable only by root and the deployment group as required by the Docker workflow; use restrictive permissions such as `chmod 640` with an appropriate group owner. Never commit this file.
+Generate a fresh Laravel key with `php artisan key:generate --show` in a trusted Laravel environment, and generate a unique random database password. Do not reuse credentials that have ever been pasted into chat, tickets, logs, or source control. Ensure the file is owned/readable by `deploy-inventaris` (for example, owner `deploy-inventaris`, mode `600`). Compose must be able to read it during deployment.
 
-Do not use `docker compose down -v`; it deletes the persistent PostgreSQL volume.
+## One-time NGINX virtual host
 
-## DNS and firewall
+Create a separate NGINX site file; do not overwrite the existing default site or `nginx.vibekoding.biz.id` configuration.
 
-Point the domain's DNS A record to the VPS public IPv4 address. If an AAAA record exists, it must point to a working IPv6 address or be removed. Allow inbound TCP ports 80 and 443 (and UDP 443 for HTTP/3) in the VPS firewall and provider firewall. Caddy obtains and renews HTTPS certificates automatically.
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name inventaris.vibekoding.biz.id;
 
-## Deployment
+    client_max_body_size 20m;
 
-Every push to `main` runs:
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}
+```
 
-1. Laravel dependency installation and tests on PHP 8.4.
-2. Docker image build.
-3. Push `latest` and commit-SHA tags to GHCR.
-4. Copy production Compose/Caddy configuration to the VPS over SSH as `deploy-inventaris`.
-5. Pull the new image and run `docker compose up -d`.
+Enable the new site as a separate NGINX site, validate with `nginx -t`, then reload NGINX. Once HTTP routing works, install/use Certbot's NGINX plugin and issue the certificate for `inventaris.vibekoding.biz.id` (for example, `certbot --nginx -d inventaris.vibekoding.biz.id`). Keep TCP 80 and 443 open in both the VPS and provider firewalls. The workflow intentionally does not modify host NGINX or issue certificates because those operations require host administrator access.
 
-The production image uses PHP 8.4 to match the Symfony 8.2 packages locked by Composer. The app container runs `php artisan migrate --force` before Apache starts. PostgreSQL data is stored in the named Docker volume `inventaris_2026_postgres_data`.
+## Automatic deployment
+
+A push to either `main` or `setup/docker-github-actions-cicd` runs:
+
+1. Install Composer dependencies and run Laravel tests on PHP 8.4.
+2. Build the Docker image and publish `latest` plus the commit-SHA tag to GHCR.
+3. Copy `docker-compose.prod.yml` to `/opt/inventaris-2026`.
+4. SSH to the VPS, authenticate to GHCR, pull the image, and run `docker compose up -d`.
+
+Pull requests targeting `main` run tests but do not deploy. Pushing to the setup branch deploys to production too; merge the PR into `main` when ready, or use `main` for normal production releases.
+
+The application container runs `php artisan storage:link --force` and `php artisan migrate --force` before Apache starts. PostgreSQL data persists in the named Docker volume `inventaris_2026_postgres_data`. Never run `docker compose down -v` on production.
