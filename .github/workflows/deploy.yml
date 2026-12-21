@@ -48,10 +48,14 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
 
+          echo "Fingerprint of the private key stored in VPS_SSH_KEY:"
+          ssh-keygen -y -f "$HOME/.ssh/deploy_key" | ssh-keygen -lf -
+
           deploy_path_encoded="$(printf '%s' "$VPS_DEPLOY_PATH" | base64 | tr -d '\n')"
           deploy_branch_encoded="$(printf '%s' "$DEPLOY_BRANCH" | base64 | tr -d '\n')"
 
           ssh \
+            -vvv \
             -i "$HOME/.ssh/deploy_key" \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
