@@ -32,7 +32,7 @@ Jalankan perintah berikut dari folder proyek di PowerShell:
 Copy-Item .env.example .env
 composer install
 php artisan key:generate
-docker compose up -d
+docker compose up -d postgres
 php artisan serve
 ```
 
@@ -49,9 +49,52 @@ DB_PASSWORD=inventaris_local
 
 Sesuaikan nilai tersebut jika konfigurasi Anda berbeda. Database disimpan dalam Docker volume agar tetap tersedia setelah container dihentikan.
 
+## Deploy ke VPS dengan Docker Compose
+
+Di VPS, clone repository lalu siapkan konfigurasi produksi:
+
+```sh
+cp .env.docker.example .env
+```
+
+Edit `.env` dan isi `APP_URL` serta `DB_PASSWORD` dengan password acak yang kuat. Port aplikasi secara default hanya terikat ke `127.0.0.1:8080`; arahkan reverse proxy HTTPS di VPS ke alamat tersebut. `SESSION_SECURE_COOKIE=true` mengasumsikan situs diakses lewat HTTPS.
+
+Bangun image lalu tampilkan key aplikasi yang perlu disalin ke `APP_KEY` di `.env`:
+
+```sh
+docker compose build app
+docker compose run --rm app php artisan key:generate --show
+```
+
+Jalankan layanan dan migrasikan database:
+
+```sh
+docker compose up -d
+docker compose exec app php artisan migrate --force
+docker compose ps
+```
+
+PostgreSQL hanya dipublikasikan ke loopback host pada port `5433`, dan datanya disimpan di Docker volume. Untuk rilis berikutnya, backup database terlebih dahulu, ambil source terbaru, lalu jalankan `docker compose up -d --build` dan `docker compose exec app php artisan migrate --force`. Jangan gunakan `docker compose down -v` kecuali memang ingin menghapus data database.
+
+### Deploy otomatis dengan GitHub Actions
+
+Workflow `.github/workflows/deploy.yml` melakukan deploy saat ada push ke branch `main`, atau saat dijalankan manual dari tab **Actions**. Siapkan VPS terlebih dahulu: pasang Docker dengan plugin Compose, clone repository ke direktori deploy, dan buat `.env` produksi mengikuti langkah di atas. Pastikan pengguna SSH dapat menjalankan Docker dan `git pull` pada repository tersebut.
+
+Tambahkan repository secrets berikut di **Settings → Secrets and variables → Actions**:
+
+| Secret | Nilai |
+| --- | --- |
+| `VPS_HOST` | Hostname atau alamat IP VPS |
+| `VPS_USER` | Pengguna SSH pada VPS |
+| `VPS_SSH_KEY` | Private key SSH untuk login ke VPS |
+| `VPS_KNOWN_HOSTS` | Baris host key VPS yang sudah diverifikasi |
+| `VPS_DEPLOY_PATH` | Path absolut checkout repository di VPS, misalnya `/home/deploy/inventaris` |
+
+Setelah workflow berjalan, VPS mengambil commit terbaru, membangun dan menjalankan container, lalu menjalankan migrasi database. Untuk workflow manual, branch yang dipilih akan di-deploy. Verifikasi fingerprint host key sebelum menyimpannya sebagai `VPS_KNOWN_HOSTS`; jangan menggunakan host key yang belum diverifikasi.
+
 ## Alur penggunaan
 
-1. Pastikan PostgreSQL aktif dengan `docker compose up -d`.
+1. Pastikan PostgreSQL aktif dengan `docker compose up -d postgres`.
 2. Jalankan aplikasi menggunakan `php artisan serve`, lalu buka <http://127.0.0.1:8000>.
 3. Pada kunjungan pertama, aplikasi menjalankan migrasi otomatis. Isi nama, email, dan password minimal 12 karakter pada halaman setup untuk membuat akun administrator.
 4. Login, lalu buka menu **Kategori** untuk menambahkan kategori.
