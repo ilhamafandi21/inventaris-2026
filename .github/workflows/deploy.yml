@@ -1,0 +1,75 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_DEPLOY_PATH: ${{ secrets.VPS_DEPLOY_PATH }}
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Add the VPS_HOST repository secret}"
+          : "${VPS_USER:?Add the VPS_USER repository secret}"
+          : "${VPS_SSH_KEY:?Add the VPS_SSH_KEY repository secret}"
+          : "${VPS_KNOWN_HOSTS:?Add the VPS_KNOWN_HOSTS repository secret}"
+          : "${VPS_DEPLOY_PATH:?Add the VPS_DEPLOY_PATH repository secret}"
+
+          if [[ ! "$VPS_DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]]; then
+            echo "VPS_DEPLOY_PATH must be an absolute path using only letters, numbers, '.', '_', '/', and '-'."
+            exit 1
+          fi
+          if [[ ! "$DEPLOY_BRANCH" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
+            echo "The selected branch name contains unsupported characters."
+            exit 1
+          fi
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+          deploy_path_encoded="$(printf '%s' "$VPS_DEPLOY_PATH" | base64 | tr -d '\n')"
+          deploy_branch_encoded="$(printf '%s' "$DEPLOY_BRANCH" | base64 | tr -d '\n')"
+
+          ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "DEPLOY_PATH_B64=$deploy_path_encoded DEPLOY_BRANCH_B64=$deploy_branch_encoded bash -se" <<'REMOTE'
+          set -euo pipefail
+          deploy_path="$(printf '%s' "$DEPLOY_PATH_B64" | base64 -d)"
+          deploy_branch="$(printf '%s' "$DEPLOY_BRANCH_B64" | base64 -d)"
+
+          cd "$deploy_path"
+          git fetch origin "$deploy_branch"
+          if git show-ref --quiet --verify "refs/heads/$deploy_branch"; then
+            git checkout "$deploy_branch"
+          else
+            git checkout --track -b "$deploy_branch" "origin/$deploy_branch"
+          fi
+          git pull --ff-only origin "$deploy_branch"
+          docker compose up -d --build
+          docker compose exec -T app php artisan migrate --force
+          REMOTE
