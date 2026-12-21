@@ -28,6 +28,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - app_public_storage:/var/www/html/storage/app/public
+      - app_private_storage:/var/www/html/storage/app/private
     command: >
       sh -c "php artisan storage:link --force &&
              php artisan migrate --force &&
@@ -54,3 +57,5 @@ volumes:
     name: inventaris_2026_postgres_data
   caddy_data:
   caddy_config:
+  app_public_storage:
+  app_private_storage:
