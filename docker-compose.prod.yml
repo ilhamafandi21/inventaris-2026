@@ -25,6 +25,8 @@ services:
       DB_CONNECTION: pgsql
       DB_HOST: db
       DB_PORT: 5432
+    ports:
+      - "127.0.0.1:8081:80"
     depends_on:
       db:
         condition: service_healthy
@@ -36,26 +38,8 @@ services:
              php artisan migrate --force &&
              apache2-foreground"
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in /opt/inventaris-2026/.env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - app
-
 volumes:
   postgres_data:
     name: inventaris_2026_postgres_data
-  caddy_data:
-  caddy_config:
   app_public_storage:
   app_private_storage:
