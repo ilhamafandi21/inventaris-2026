@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # Production PHP + Apache runtime.
-FROM php:8.3-apache-bookworm AS app
+FROM php:8.4-apache-bookworm AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev \
