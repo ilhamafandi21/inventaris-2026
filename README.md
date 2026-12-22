@@ -86,7 +86,7 @@ Tambahkan repository secrets berikut di **Settings → Secrets and variables →
 | --- | --- |
 | `VPS_HOST` | Hostname atau alamat IP VPS |
 | `VPS_USER` | Pengguna SSH pada VPS |
-| `VPS_SSH_KEY` | Private key SSH untuk login ke VPS |
+| `VPS_SSH_KEY` | Private key SSH untuk login ke VPS, dikodekan sebagai satu baris Base64 |
 | `VPS_KNOWN_HOSTS` | Baris host key VPS yang sudah diverifikasi |
 | `VPS_DEPLOY_PATH` | Path absolut checkout repository di VPS, misalnya `/home/deploy/inventaris` |
 
