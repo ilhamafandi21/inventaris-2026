@@ -53,6 +53,7 @@ jobs:
 
           deploy_path_encoded="$(printf '%s' "$VPS_DEPLOY_PATH" | base64 | tr -d '\n')"
           deploy_branch_encoded="$(printf '%s' "$DEPLOY_BRANCH" | base64 | tr -d '\n')"
+          deploy_repo_encoded="$(printf '%s' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" | base64 | tr -d '\n')"
 
           ssh \
             -vvv \
@@ -61,12 +62,26 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" \
-            "DEPLOY_PATH_B64=$deploy_path_encoded DEPLOY_BRANCH_B64=$deploy_branch_encoded bash -se" <<'REMOTE'
+            "DEPLOY_PATH_B64=$deploy_path_encoded DEPLOY_BRANCH_B64=$deploy_branch_encoded DEPLOY_REPO_B64=$deploy_repo_encoded bash -se" <<'REMOTE'
           set -euo pipefail
           deploy_path="$(printf '%s' "$DEPLOY_PATH_B64" | base64 -d)"
           deploy_branch="$(printf '%s' "$DEPLOY_BRANCH_B64" | base64 -d)"
+          deploy_repo="$(printf '%s' "$DEPLOY_REPO_B64" | base64 -d)"
+
+          if [[ ! -d "$deploy_path/.git" ]]; then
+            if [[ -e "$deploy_path" && -n "$(ls -A "$deploy_path")" ]]; then
+              echo "VPS_DEPLOY_PATH exists but is not an empty directory or Git checkout."
+              exit 1
+            fi
+            mkdir -p "$(dirname "$deploy_path")"
+            git clone --branch "$deploy_branch" --single-branch "$deploy_repo" "$deploy_path"
+          fi
 
           cd "$deploy_path"
+          if [[ ! -f .env ]]; then
+            echo "Missing production .env in VPS_DEPLOY_PATH. Create it from .env.docker.example, then run the workflow again."
+            exit 1
+          fi
           git fetch origin "$deploy_branch"
           if git show-ref --quiet --verify "refs/heads/$deploy_branch"; then
             git checkout "$deploy_branch"
